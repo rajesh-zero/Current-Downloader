@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleDisplayName</key><string>Send to Current</string>
+<key>CFBundleName</key><string>CurrentSafari</string>
+<key>CFBundleExecutable</key><string>CurrentSafari</string>
+<key>CFBundleIdentifier</key><string>local.current.transfers.Safari</string>
+<key>CFBundlePackageType</key><string>XPC!</string>
+<key>CFBundleShortVersionString</key><string>0.9.20</string>
+<key>CFBundleVersion</key><string>920</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSExtension</key><dict>
+<key>NSExtensionPointIdentifier</key><string>com.apple.Safari.web-extension</string>
+<key>NSExtensionPrincipalClass</key><string>CurrentSafari.RequestHandler</string>
+</dict></dict></plist>

@@ -1,0 +1,24 @@
+.venv/
+.build/
+*.app/
+.DS_Store
+__pycache__/
+Browser/Firefox/
+*.dmg
+Browser/Safari/
+
+# Local checkpoints, configuration and signing material
+/PROGRESS.md
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain*
+*.dSYM/
+*.py[cod]
+/Browser/iPhone/*.shortcut

@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Current · Browser setup</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui;max-width:650px;margin:8vh auto;padding:20px}h2{margin-top:2em;font-size:19px}a{display:inline-block;color:white;background:#1265dc;padding:7px 15px;border-radius:10px;text-decoration:none}code{background:#80808022;padding:3px;border-radius:4px}</style>
+<h1>Send to Current</h1>
+<p>Keep Current.app on your Mac. Each link opens a download dialog where you choose the destination and confirm.</p>
+<h2>Safari</h2>
+<p>Open Current Settings and choose Safari Extensions. Enable Send to Current, grant website access on the sites you use, and reload your video page. Move the pointer over a video and click the blue download icon. Hold Option while clicking to send the page URL instead.</p>
+<p>This development build has no Apple signing identity. Safari may require developer approval. For a session-only test use Safari Settings → Advanced → Show features for web developers, then Developer → Add Temporary Extension and choose the Safari folder next to this guide. Safari may ask you to authenticate. Enable only the extension you trust.</p>
+<h2>Optional bookmarklet</h2>
+<p>Drag this button to your bookmarks bar. Click the bookmark on a video page to send its address to Current. Some sites block bookmarklets.</p>
+<a href="javascript:(()=>{if(/^https?:$/.test(location.protocol))location.href='currentdl://add?url='+encodeURIComponent(location.href)+'&amp;title='+encodeURIComponent(Array.from(document.title).slice(0,512).join(''))})()">↓ Send to Current</a>
+<h2>Chrome, Brave, Edge and Arc</h2>
+<p>Open the browser’s extensions page, enable developer mode, choose Load unpacked and select the <b>Extension</b> folder beside this guide.</p>
+<h2>Firefox</h2>
+<p>At <code>about:debugging#/runtime/this-firefox</code> choose Load Temporary Add-on and select <b>Firefox/manifest.json</b> beside this guide. Temporary add-ons unload on restart.</p>
+<h2>Using the extension</h2>
+<p>Hover over a video, right-click a link or open the toolbar popup to search links. In the toolbar popup, enable capture for all sites or choose Always capture for this site. Never capture overrides the global switch. Choose file categories, including apps, archives and magnet links, media, documents, images or other marked downloads. Hold Shift to bypass it. Capture is off by default and applies to normal link clicks, not downloads created by scripts. The extension needs website access to place its video button. It sends the selected URL and tab title to Current. For Facebook and Instagram Stories it can also send the direct clip link. Current automatically inspects supported links using its own temporary sign-in. Reload your tabs after updating the extension. Edit the name or choose Original Name before downloading. It doesn’t copy browser cookies. If a direct media link expires or needs sign-in, try sending the page itself.</p>

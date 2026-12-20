@@ -1,0 +1,134 @@
+import SwiftUI
+
+@main struct CheckLayout {
+    @MainActor static func main() {
+        _ = NSApplication.shared
+        let temp = URL.temporaryDirectory.appending(path:UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:temp) }
+        let store = QueueStore(history:temp.appending(path:"sample.json"), monitor:false)
+        store.jobs = ["Active","Completed","Failed","Paused"].map {
+            Job(url:"",kind:"File",quality:"Best",folder:temp.path,name:"Example.mp4",state:$0,done:10,total:20)
+        }
+        let library = NSHostingView(rootView:Library(store:store).frame(width:960,height:620))
+        library.layoutSubtreeIfNeeded()
+        precondition(library.fittingSize.width == 960)
+        for kind in ["File","Media","Torrent"] {
+            let view = NSHostingView(rootView:AddView(initial:kind,existing:[]) { _ in })
+            view.layoutSubtreeIfNeeded()
+            let size = view.fittingSize
+            print(kind,size)
+            precondition(size.width == 510 && size.height < 750 && size.height > 100)
+        }
+        var job = Job(url:"/Downloads/Ubuntu.iso.torrent",kind:"Torrent",quality:"Best",
+                      folder:"/Users/Example/Downloads",name:"ubuntu-26.04.1-desktop-amd64.iso",
+                      state:"Active",done:4460000,total:6480000000,speed:37300,addedAt:.now)
+        job.swarm = Swarm(peers:1,seeds:1,known:4,trackers:2,verified:1,uploaded:42000,
+                          health:"Seed connected",pieceCells:[PieceCell(verified:1,available:1,missing:1)],preview:nil)
+        let peerEvent = """
+        {"peerRates":[{"ip":"192.0.2.27","port":51413,"down":37300,"up":0,"percent":100},
+                      {"ip":"2001:db8::1","port":6881,"down":0,"up":3100,"percent":75}]}
+        """
+        job.peerRates = try! JSONDecoder().decode(Update.self,from:Data(peerEvent.utf8)).peerRates
+        precondition(job.peerRates?.first?.endpoint == "192.0.2.27:51413")
+        precondition(job.peerRates?.last?.endpoint == "[2001:db8::1]:6881")
+        let savedPeers = try! JSONDecoder().decode(Job.self,from:JSONEncoder().encode(job)).peerRates!
+        precondition(savedPeers.allSatisfy { $0.ip == nil && $0.port == nil } && savedPeers[0].down == 37300)
+        let cells = (0..<1000).map { index -> PieceCell in
+            let verified = index % 5 == 0 ? 1 : 0
+            let active = index % 23 == 0 ? 1 : 0
+            return PieceCell(verified:verified,available:5-verified-active,missing:0,downloading:active)
+        }
+        let payload = String(decoding:try! JSONEncoder().encode(cells),as:UTF8.self)
+        let event = """
+        {"swarm":{"peers":96,"seeds":70,"known":100,"trackers":2,"verified":1,"uploaded":0,
+        "health":"Seed connected","pieceLength":1024,"torrentBytes":5119500,"pieceCells":\(payload)}}
+        """
+        let decoded = try! JSONDecoder().decode(Update.self,from:Data(event.utf8))
+        precondition(decoded.swarm?.pieceCells == cells)
+        let grid = TorrentPieceGrid(cells:cells,swarm:decoded.swarm!,active:true)
+        precondition(grid.detail(0).contains("1–5") && grid.detail(0).contains("20%"))
+        precondition(grid.detail(999).contains(bytes(4620)))
+        precondition(TorrentPieceGrid.index(at:CGPoint(x:9,y:9),columns:3,count:5) == 4)
+        precondition(TorrentPieceGrid.index(at:CGPoint(x:17,y:9),columns:3,count:5) == nil)
+        precondition(TorrentPieceGrid.index(at:CGPoint(x:25,y:1),columns:3,count:5) == nil)
+        let legacy = """
+        {"peers":1,"seeds":1,"known":1,"trackers":1,"verified":1,"uploaded":0,"health":"Seed connected","blocks":[1,1]}
+        """
+        let old = try! JSONDecoder().decode(Swarm.self,from:Data(legacy.utf8))
+        precondition(old.pieceCells == nil)
+        if let folder = ProcessInfo.processInfo.environment["PANEL_PREVIEW"] {
+            job.swarm = decoded.swarm
+            job.done = job.total / 25
+            UserDefaults.standard.set(360.0,forKey:"downloadInspectorHeight")
+            defer { UserDefaults.standard.removeObject(forKey:"downloadInspectorHeight") }
+            let panel = DownloadInspector(job:job,samples:[22000,30000,37300],reveal:{},more:{},close:{},tab:.progress)
+            let view = NSHostingView(rootView:panel.frame(width:606))
+            let window = NSWindow(contentRect:NSRect(x:-4000,y:0,width:606,height:360),styleMask:.borderless,backing:.buffered,defer:false)
+            window.contentView = view
+            window.orderFront(nil)
+            RunLoop.current.run(until:Date().addingTimeInterval(0.25))
+            view.layoutSubtreeIfNeeded()
+            let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds)!
+            view.cacheDisplay(in:view.bounds,to:bitmap)
+            try! bitmap.representation(using:.png,properties:[:])!.write(to:URL(filePath:folder).appending(path:"Torrent-1000.png"))
+            window.orderOut(nil)
+        }
+        var fileJob = Job(url:"https://example.org/file",kind:"File",quality:"",folder:temp.path,
+                          name:"Example.iso",state:"Active",done:53000000,total:100000000,speed:14000000)
+        fileJob.segmentMap = [[0,20000000,20000000],[20000000,32000000,40000000],
+                              [40000000,44000000,60000000],[60000000,76000000,80000000],
+                              [80000000,81000000,100000000]]
+        fileJob.requestsInFlight = [1,2,3,4].map { i in
+            RangeRequest(index:i,host:"example.org",slot:i,speed:i*1400000)
+        }
+        let oldRequest = try! JSONDecoder().decode(RangeRequest.self,from:Data(#"{"index":4,"host":"example.org"}"#.utf8))
+        precondition(oldRequest.number == 5 && oldRequest.speed == nil)
+        for width in [480,720] {
+            let panel = HTTPConnections(job:fileJob)
+            let view = NSHostingView(rootView:VStack(alignment:.leading,spacing:10) { panel }
+                .font(.callout).padding(14).frame(width:CGFloat(width)).background(Color(nsColor:.windowBackgroundColor)))
+            view.frame.size = view.fittingSize
+            view.layoutSubtreeIfNeeded()
+            precondition(view.bounds.height > 150 && view.bounds.height < 300)
+            if let folder = ProcessInfo.processInfo.environment["PANEL_PREVIEW"],
+               let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
+                view.cacheDisplay(in:view.bounds,to:bitmap)
+                try! bitmap.representation(using:.png,properties:[:])!.write(to:
+                    URL(filePath:folder).appending(path:"HTTP-\(width).png"))
+            }
+        }
+        precondition(DownloadInspector.height(400,in:620) == 400)
+        precondition(DownloadInspector.height(900,in:480) == 350)
+        precondition(DownloadInspector.height(50,in:620) == 140)
+        for width in [500,900] {
+            for tab in DownloadInspector.Tab.allCases {
+                let panel = DownloadInspector(job:job,samples:[0,37300],reveal:{},more:{},close:{},tab:tab)
+                let view = NSHostingView(rootView:panel.frame(width:CGFloat(width)))
+                view.frame.size = view.fittingSize
+                view.layoutSubtreeIfNeeded()
+                precondition(view.bounds.width == CGFloat(width) && view.bounds.height == 216)
+                if let folder = ProcessInfo.processInfo.environment["PANEL_PREVIEW"],
+                   let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
+                    view.cacheDisplay(in:view.bounds,to:bitmap)
+                    try! bitmap.representation(using:.png,properties:[:])!.write(to:
+                        URL(filePath:folder).appending(path:"\(tab.rawValue)-\(width).png"))
+                }
+            }
+        }
+        let file = temp.appending(path:"sample.txt")
+        try! FileManager.default.createDirectory(at:temp,withIntermediateDirectories:true)
+        try! Data("File preview".utf8).write(to:file)
+        var saved = Job(url:"",kind:"File",quality:"",folder:temp.path,name:"sample.txt",
+                        state:"Completed",path:file.path,outputIdentity:Job.identity(file))
+        precondition(saved.previewFile == file)
+        saved.outputIdentity = "replaced"
+        precondition(saved.previewFile == nil)
+        let directory = temp.appending(path:"folder")
+        try! FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false)
+        saved.path = directory.path
+        saved.outputIdentity = Job.identity(directory)
+        precondition(saved.previewFile == nil)
+        print("All inspector tabs passed at compact and wide sizes")
+        store.quit()
+    }
+}

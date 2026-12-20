@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Current",
+  "version": "0.9.20",
+  "description": "Send pages, links and videos to Current on your Mac.",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+  "action": {"default_title": "Send to Current", "default_popup": "popup.html"},
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{"matches":["https://*/*","http://*/*"], "js":["video.js"], "all_frames":true}]
+}

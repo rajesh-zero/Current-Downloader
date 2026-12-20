@@ -1,0 +1,112 @@
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const events = {};
+let changed;
+class Link {
+  constructor(href) { this.href=href; }
+  hasAttribute() {return false;}
+}
+const location = {origin:"https://sample.test", href:"https://sample.test/watch"};
+const svgElement = (_,tag)=>({tag,append(){},setAttribute(){}});
+const document = {
+  createElementNS:svgElement,
+  title:"Episode 7 & Q+A #2 · 日本語",
+  createElement:()=>({append(){},setAttribute(){},style:{},attachShadow:()=>({append(){}}),addEventListener(){}}),
+  addEventListener:(name,f)=>events[name]=f
+};
+const chrome = {storage:{local:{get:()=>({})}, onChanged:{addListener:f=>changed=f}}};
+vm.runInNewContext(fs.readFileSync("Browser/Extension/video.js","utf8"),
+  {document,location,window:{addEventListener(){}},chrome,HTMLAnchorElement:Link,URL});
+const url="https://example.test/movie.mp4?a=1&b=2";
+function click(href,props={}) {
+  let blocked=false;
+  events.click({isTrusted:true,button:0,composedPath:()=>[new Link(href)],preventDefault:()=>blocked=true,...props});
+  return blocked;
+}
+assert(!click(url));
+changed({"capture:https://sample.test":{newValue:true}},"local");
+assert(!click(url,{shiftKey:true}));
+assert(!click(url,{isTrusted:false}));
+assert(!click("https://example.test/page"));
+assert(!click("file:///tmp/file.zip"));
+assert(click(url));
+assert.equal(new URL(location.href).searchParams.get("url"),url);
+assert.equal(new URL(location.href).searchParams.get("title"),document.title);
+console.log("Extension click capture, bypass and handoff passed");
+
+// The floating button passes the selected direct Story when a real HTTP source exists.
+const originalListener = changed;
+function sendStory(host, src, protectedVideo=false, preset="") {
+  const watch = "https://"+host+"/stories/sample/123/";
+  const page = new URL(watch);
+  const callbacks = {};
+  let menu, button;
+  const video = {
+    currentSrc:src,src:"",mediaKeys:protectedVideo ? {} : null,
+    getBoundingClientRect:()=>({width:400,height:400,left:0,top:0,bottom:400,right:400}),
+    closest:()=>null,querySelectorAll:()=>[]
+  };
+  const dom = {
+    createElementNS:svgElement,
+    title:"Example Story",documentElement:{append(){}},
+    addEventListener:(name,cb)=>callbacks[name]=cb,
+    querySelectorAll:()=>[video],
+    createElement:()=>({append(child){this.child=child;},setAttribute(k,v){this[k]=v;},style:{setProperty(){}},attachShadow:()=>({append(b,m){button=b;menu=m;}}),
+      addEventListener:(name,cb)=>callbacks['button'+name]=cb})
+  };
+  vm.runInNewContext(fs.readFileSync("Browser/Extension/video.js","utf8"),
+    {document:dom,location:page,chrome,URL,innerWidth:900,window:{addEventListener(){}},
+      requestAnimationFrame:fn=>fn(),getComputedStyle:()=>({visibility:"visible"})});
+  changed({["quality:"+page.origin]:{newValue:"720"}},"local");
+  callbacks.pointermove({clientX:100,clientY:100});
+  assert.equal(button.child.tag,"svg");
+  assert.ok(!button.textContent);
+  assert.equal(button["aria-label"],"Download video");
+  assert.equal(menu["aria-label"],"Download quality");
+  if (preset) {
+    menu.value = preset;
+    callbacks.buttonchange({isTrusted:true, stopPropagation(){}});
+    assert.equal(page.searchParams.get("quality"),preset);
+  } else callbacks.buttonclick({isTrusted:true,stopPropagation(){}});
+  assert.equal(page.searchParams.get("quality"),preset || "720");
+  assert.equal(page.searchParams.get('url'),watch);
+  return page.searchParams.get("clip");
+}
+const fbClip = "https://video.test.fbcdn.net/c.mp4?sig=x&part=2";
+const igClip = "https://video.test.cdninstagram.com/c.mp4";
+assert.equal(sendStory("www.facebook.com",fbClip),fbClip);
+assert.equal(sendStory("www.facebook.com",fbClip,false,"1080"),fbClip);
+assert.equal(sendStory("www.instagram.com",igClip),igClip);
+assert.equal(sendStory("www.instagram.com","blob:https://www.instagram.com/test"),null);
+assert.equal(sendStory("www.facebook.com",fbClip,true),null);
+assert.equal(sendStory("www.facebook.com","https://video.fbcdn.net.invalid/clip.mp4"),null);
+console.log("Facebook and Instagram Story button sources passed");
+changed = originalListener;
+const originKey="capture:https://sample.test";
+changed({captureAll:{newValue:true},[originKey]:{newValue:false}},"local");
+assert(!click(url));
+changed({[originKey]:{newValue:undefined}},"local");
+assert(click(url));
+assert(click("https://sample.test/download?response-content-disposition=attachment%3Bfilename%3Dfile"));
+assert(!click("https://sample.test/photo.jpg"));
+changed({captureTypes:{newValue:{media:false,images:true,documents:true}}},"local");
+assert(!click(url));
+assert(click("https://sample.test/test%2Epdf?token=abc"));
+assert(click("https://sample.test/picture.JPG"));
+assert(!click("https://sample.test/picture.JPG",{metaKey:true}));
+assert(!click("https://user:password@example.test/doc.pdf"));
+assert(!click("blob:https://example.test/movie.mp4"));
+assert(click("magnet:?xt=urn:btih:example"));
+changed({captureAll:{newValue:false}},"local");
+assert(!click("https://sample.test/test.pdf"));
+console.log("Global capture, per-site exceptions, file filters and bypass passed");
+changed({captureAll:{newValue:true},captureTypes:{newValue:{attachments:true}}},"local");
+const trigger = {dataset:{downloadUrl:"https://sample.test/download?id=7"},matches:()=>true};
+assert(click("", {composedPath:()=>[trigger]}));
+assert.equal(new URL(location.href).searchParams.get("url"),trigger.dataset.downloadUrl);
+assert(!click("", {composedPath:()=>[trigger],isTrusted:false}));
+assert(!click("", {composedPath:()=>[trigger],shiftKey:true}));
+trigger.dataset.downloadUrl = "javascript:alert(1)";
+assert(!click("", {composedPath:()=>[trigger]}));
+console.log("Scripted download button and bypass passed");

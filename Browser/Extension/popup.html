@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8">
+<style>
+:root{color-scheme:light dark}body{font:13px system-ui;width:304px;margin:15px}h2{font-size:16px;margin:0 0 12px}
+a{display:block;color:inherit;padding:9px;border-radius:7px;text-decoration:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+a[hidden]{display:none}#batch{color:#3183ef;font-weight:600}a:hover{background:#8882}#page{background:#1265dc;color:white;font-weight:600;text-align:center}
+input[type=search]{margin:12px 0 4px;border:1px solid #8886;border-radius:7px;padding:7px;width:100%;box-sizing:border-box}
+fieldset{border:0;margin:10px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+fieldset label:last-child{grid-column:span 2}select{max-width:155px}small{opacity:.75}
+.site{display:flex;justify-content:space-between;margin-top:10px;align-items:center}
+#domain{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:6px}
+</style>
+<h2>Current</h2><a id="page">Send this page</a>
+<label style="display:block;margin-top:12px"><input type="checkbox" id="captureAll"> Capture file links on all sites</label>
+<label class="site"><span id="domain">This site</span><select id="capture" aria-label="Capture on this site">
+<option value="default">Use default</option><option value="yes">Always capture</option><option value="no">Never capture</option></select></label>
+<label class="site">Video preference<select id="quality">
+<option value="">Ask in Current</option><option value="Best">Best available</option>
+<option value="2160">Up to 2160p</option><option value="1440">Up to 1440p</option>
+<option value="1080">Up to 1080p</option><option value="720">Up to 720p</option>
+<option value="MP3">MP3 audio</option><option value="M4A">M4A audio</option></select></label>
+<label class="site">Show video button<input type="checkbox" id="overlay"></label>
+<fieldset><legend>Capture these links</legend>
+<label><input type="checkbox" id="packages"> Apps &amp; archives</label>
+<label><input type="checkbox" id="media"> Video &amp; audio</label>
+<label><input type="checkbox" id="documents"> Documents</label>
+<label><input type="checkbox" id="images"> Images</label>
+<label><input type="checkbox" id="attachments"> Other marked downloads</label>
+</fieldset>
+<small>Hold Shift while clicking to use your browser instead.</small>
+<input type="search" placeholder="Find links on this page" aria-label="Filter links">
+<a id="batch" hidden></a><div id="links"></div><script src="popup.js"></script>
