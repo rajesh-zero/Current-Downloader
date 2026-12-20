@@ -13,6 +13,11 @@ shutil.copytree(base/'lib/python3.12',runtime/'lib/python3.12',
                 ignore=shutil.ignore_patterns('__pycache__','site-packages','test','idlelib','tkinter','ensurepip'))
 shutil.copytree(Path(sys.prefix)/'lib/python3.12/site-packages',runtime/'lib/python3.12/site-packages',
                 ignore=shutil.ignore_patterns('__pycache__'))
+# uv records the build user's absolute install prefix in sysconfig.
+# Use a neutral prefix for build-time paths, without editing the host runtime.
+for config in (runtime/'lib/python3.12').glob('_sysconfigdata_*.py'):
+    if str(base) in config.read_text():
+        config.write_text(config.read_text().replace(str(base), '/usr/local'))
 for license in base.glob('LICENSE*'):
     if license.is_file():
         shutil.copy2(license,runtime)

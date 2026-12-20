@@ -2,6 +2,10 @@
 
 A native macOS download manager for direct files, web media and BitTorrent. Start a transfer with **⌘N**, then close the window and follow its progress from the menu bar.
 
+**[Download Current 0.9.20 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.20/Current-0.9.20-arm64.dmg)** · [Installation and first launch](docs/install.md)
+
+Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.20) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
+
 ![Current showing four HTTP connections downloading different byte ranges of a sample file](docs/images/connections.png)
 
 **[User guide](docs/guide.md)** · **[Development and testing](docs/development.md)** · **[iPhone handoff](Browser/iPhone/Setup.md)** · **[Contributing](CONTRIBUTING.md)**
@@ -16,7 +20,7 @@ A native macOS download manager for direct files, web media and BitTorrent. Star
 
 ## Build and install
 
-Current 0.9.20 is a source build for Apple Silicon Macs. Tested on macOS 27.3 with Swift 6.4.4. Earlier systems and Intel Macs are unverified. You can build locally without a paid Apple developer account.
+To build Current yourself, use an Apple Silicon Mac. Tested on macOS 27.3 with Swift 6.4.4. Earlier systems and Intel Macs are unverified. You can build locally without a paid Apple developer account.
 
 1. Install Apple Command Line Tools with `xcode-select --install` if needed. Wait for installation to finish. Install [Homebrew](https://brew.sh/) if you don't have it.
 2. In Terminal, run the following commands. The first build needs internet access. It creates a managed Python 3.12 environment and installs the packages pinned in [requirements.txt](requirements.txt).
