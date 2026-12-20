@@ -6,7 +6,7 @@ A native macOS download manager for direct files, web media and BitTorrent. Star
 
 Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.20) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
 
-![Current showing four HTTP connections downloading different byte ranges of a sample file](docs/images/connections.png)
+![Current showing a paused download](docs/images/current-app.png)
 
 **[User guide](docs/guide.md)** · **[Development and testing](docs/development.md)** · **[iPhone handoff](Browser/iPhone/Setup.md)** · **[Contributing](CONTRIBUTING.md)**
 
