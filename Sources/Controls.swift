@@ -140,6 +140,17 @@ struct Tray: View {
     }
 }
 
+extension QueueStore {
+    func requestHistoryProtection(_ enabled: Bool) async throws {
+        try await changeHistoryEncryption(enabled) {
+            let reason = enabled
+                ? "Encrypt Current’s download history and use your login Keychain."
+                : "Turn off encryption and save Current’s history, including private links, in plain text."
+            return try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason:reason)
+        }
+    }
+}
+
 private struct HistorySettings: View {
     @ObservedObject var store: QueueStore
     @LocalState private var message: String?
@@ -164,12 +175,7 @@ private struct HistorySettings: View {
         message = nil
         Task { @MainActor in
             do {
-                try await store.changeHistoryEncryption(enabled) {
-                    let reason = enabled
-                        ? "Encrypt Current’s download history and use your login Keychain."
-                        : "Turn off encryption and save Current’s history, including private links, in plain text."
-                    return try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason:reason)
-                }
+                try await store.requestHistoryProtection(enabled)
             } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
                 return
             } catch { message = error.localizedDescription }

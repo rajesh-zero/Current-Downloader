@@ -25,7 +25,7 @@ import Foundation
         oldJob.state = "Active"
         try JSONEncoder().encode([oldJob]).write(to:legacy)
         let migrated = QueueStore(history:legacy,monitor:false)
-        precondition(migrated.jobs.first?.url == secret && migrated.jobs.first?.state == "Paused")
+        precondition(!migrated.offerHistoryEncryption && migrated.jobs.first?.url == secret && migrated.jobs.first?.state == "Paused")
         precondition(!migrated.diagnostics.contains(secret) && !migrated.diagnostics.contains(tmp.path))
         let database = try Data(contentsOf:tmp.appending(path:"legacy.sqlite3"))
         precondition(database.range(of:Data("private-token".utf8)) == nil)
@@ -307,7 +307,7 @@ import Foundation
         let optional = tmp.appending(path:"optional.json")
         let file = tmp.appending(path:"optional.sqlite3")
         let plain = QueueStore(history:optional, monitor:false)
-        precondition(plain.historyEncrypted == false)
+        precondition(plain.historyEncrypted == false && plain.offerHistoryEncryption)
         plain.jobs = [oldJob]
         plain.save()
         let plainBytes = try Data(contentsOf:file)
@@ -319,7 +319,7 @@ import Foundation
         let protected = try Data(contentsOf:file)
         precondition(plain.historyEncrypted == true && protected.range(of:Data("private-token".utf8)) == nil)
         let locked = QueueStore(history:optional, monitor:false)
-        precondition(locked.historyEncrypted == true && locked.jobs.first?.url == secret)
+        precondition(!locked.offerHistoryEncryption && locked.historyEncrypted == true && locked.jobs.first?.url == secret)
         do {
             try await locked.changeHistoryEncryption(false) { throw CancellationError() }
             preconditionFailure("Authorization failure ignored")
@@ -342,7 +342,7 @@ import Foundation
         sqlite3_close(connection)
         try await locked.changeHistoryEncryption(false) { true }
         let restored = QueueStore(history:optional, monitor:false)
-        precondition(restored.historyEncrypted == false && restored.jobs.first?.url == secret)
+        precondition(!restored.offerHistoryEncryption && restored.historyEncrypted == false && restored.jobs.first?.url == secret)
         plain.jobs = []
         plain.save()
         precondition(!plain.warning.isEmpty && QueueStore(history:optional,monitor:false).jobs.count == 2)

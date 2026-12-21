@@ -199,6 +199,7 @@ struct Update: Decodable {
     private var reconnecting = [String:Task<Void,Never>]()
     private let history: URL
     private var database: TransferHistory?
+    @Published var offerHistoryEncryption = false
     @Published private(set) var historyEncrypted: Bool?
     @Published private(set) var changingProtection = false
 
@@ -663,6 +664,7 @@ struct Update: Decodable {
             jobs = try db.load()
             database = db
             historyEncrypted = db.encrypted
+            offerHistoryEncryption = db.createdEmptyQueue
             if !jobs.isEmpty {
                 for i in jobs.indices where jobs[i].state == "Completed" && jobs[i].outputIdentity == nil {
                     if let file = jobs[i].diskItem { jobs[i].outputIdentity = Job.identity(file) }

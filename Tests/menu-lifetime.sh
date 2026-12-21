@@ -39,6 +39,11 @@ import SwiftUI
             }
             guard let main = mainWindow() else { exit(3) }
             guard NSApp.activationPolicy() == .regular else { exit(10) }
+            guard store.offerHistoryEncryption, let sheet = main.attachedSheet else { print("No first launch sheet"); exit(15) }
+            sheet.cancelOperation(nil)
+            try? await Task.sleep(for:.milliseconds(500))
+            guard !store.offerHistoryEncryption, store.historyEncrypted == false, main.attachedSheet == nil else { print("Could not dismiss prompt"); exit(16) }
+            print("First launch prompt and skipping history encryption passed")
             main.miniaturize(nil)
             try? await Task.sleep(for:.milliseconds(600))
             guard main.isMiniaturized, NSApp.activationPolicy() == .regular else { exit(11) }

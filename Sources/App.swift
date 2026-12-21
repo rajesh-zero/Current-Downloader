@@ -55,6 +55,19 @@ let colors: [String: Color] = ["File": .blue, "Media": .purple, "Torrent": .teal
         Window("Current", id: "main") {
             Library(store: store)
                 .onAppear { notifications.install(store) }
+                .alert("Encrypt download history?", isPresented:$store.offerHistoryEncryption) {
+                    Button("Encrypt History") {
+                        Task { @MainActor in
+                            do { try await store.requestHistoryProtection(true) }
+                            catch {
+                                store.warning = "History encryption is off. You can try again in Settings. " + error.localizedDescription
+                            }
+                        }
+                    }
+                    Button("Continue Without Encryption", role:.cancel) {}
+                } message: {
+                    Text("Encryption is optional. It uses your Mac’s Keychain and asks you to authenticate. Without it, Current saves links and file paths in plain text on this Mac. You can change this anytime in Settings.")
+                }
                 .onOpenURL { url in
                     store.receive(url)
                     NSApp.activate(ignoringOtherApps:true)

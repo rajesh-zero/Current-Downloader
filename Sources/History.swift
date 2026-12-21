@@ -23,6 +23,7 @@ final class TransferHistory {
     private var db: OpaquePointer?
     private enum Mode: Int32 { case new = 0, encrypted = 1, plain = 2 }
     private var mode = Mode.new
+    private(set) var createdEmptyQueue = false
     var encrypted: Bool { mode == .encrypted }
     private var key: SymmetricKey?
     #if CURRENT_LOCAL
@@ -91,6 +92,7 @@ final class TransferHistory {
 
     func load() throws -> [Job] {
         ready = false
+        createdEmptyQueue = false
         mode = try readMode()
         switch mode {
         case .new:
@@ -99,6 +101,7 @@ final class TransferHistory {
             guard Set(old.map(\.id)).count == old.count else { throw Failure.invalid }
             if importing { try openKey(create:true) }
             try commit(old, target:importing ? .encrypted : .plain)
+            createdEmptyQueue = !importing
         case .encrypted: try openKey(create:false)
         case .plain: closeKey()
         }

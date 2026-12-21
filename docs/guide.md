@@ -37,7 +37,7 @@ Pasting a URL may contact the provider after a short delay to identify the conte
 
 ### Download history
 
-In source builds after 0.9.21, **Settings → Download history → Encrypt download history** controls how Current saves the queue in `~/Library/Application Support/Current/queue.sqlite3`. New installations save plain text by default. Anyone who can read that database may see file paths and private download links. Completed records discard the source URL.
+In source builds after 0.9.21, **Settings → Download history → Encrypt download history** controls how Current saves the queue in `~/Library/Application Support/Current/queue.sqlite3`. On first launch, choose **Encrypt History** to authenticate or **Continue Without Encryption** to skip Keychain access and save plain text. Anyone who can read that database may see file paths and private download links. Completed records discard the source URL.
 
 Changing the switch asks for Mac authentication. Enabling it encrypts existing and future records using a key in your login Keychain. Disabling it writes the queue in plain text and leaves the key in Keychain for older backups. Current no longer requests that key on startup while encryption is off. Canceling the prompt leaves the setting unchanged.
 
