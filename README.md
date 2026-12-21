@@ -2,13 +2,17 @@
 
 A native macOS download manager for direct files, web media and BitTorrent. Start a transfer with **⌘N**, then close the window and follow its progress from the menu bar.
 
-**[Download Current 0.9.20 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.20/Current-0.9.20-arm64.dmg)** · [Installation and first launch](docs/install.md)
+**[Download Current 0.9.21 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.21/Current-0.9.21-arm64.dmg)** · [Installation and first launch](docs/install.md)
 
-Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.20) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
+Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.21) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
 
 ![Current showing a paused download](docs/images/current-app.png)
 
 **[User guide](docs/guide.md)** · **[Development and testing](docs/development.md)** · **[iPhone handoff](Browser/iPhone/Setup.md)** · **[Contributing](CONTRIBUTING.md)**
+
+## What changed in 0.9.21
+
+This performance release reduces repeated sorting and filtering in large libraries, batches queue updates and skips unchanged torrent grids. Hovering over a piece updates only the outline. Direct downloads also spend less time tracking file positions and speed samples. Features and defaults are unchanged.
 
 ## What you can do
 

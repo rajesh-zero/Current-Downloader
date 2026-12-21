@@ -4,8 +4,8 @@
 <key>CFBundleExecutable</key><string>Current</string>
 <key>CFBundleIdentifier</key><string>local.current.transfers</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.9.20</string>
-<key>CFBundleVersion</key><string>920</string>
+<key>CFBundleShortVersionString</key><string>0.9.21</string>
+<key>CFBundleVersion</key><string>921</string>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>local.current.transfers</string>
 <key>CFBundleURLSchemes</key><array><string>currentdl</string><string>magnet</string></array>
