@@ -44,20 +44,20 @@ import SwiftUI
             return row
         }
         let firstLayout = TransferTableLayout(width:900)
-        var custom = firstLayout.resized(ColumnSettings(), index:1, delta:40)
+        var custom = firstLayout.resized(ColumnSettings(), index:2, delta:40)
         let resized = TransferTableLayout(width:900, settings:custom)
-        precondition(resized.widths[0] == firstLayout.widths[0] && resized.widths[1] == firstLayout.widths[1] + 40)
+        precondition(resized.widths[1] == firstLayout.widths[1] && resized.widths[2] == firstLayout.widths[2] + 40)
         custom.show(.upload,false)
         custom.show(.actions,false)
         let restored = try! JSONDecoder().decode(ColumnSettings.self,from:JSONEncoder().encode(custom))
         let hidden = TransferTableLayout(width:900,settings:restored)
-        precondition(restored == custom && hidden.groups.flatMap { $0 } == [.name,.size,.completed,.download,.status])
+        precondition(restored == custom && hidden.groups.flatMap { $0 } == [.number,.name,.size,.completed,.download,.status])
         for column in TransferColumn.allCases { custom.show(column,false) }
         precondition(custom.hidden.count == TransferColumn.allCases.count - 1)
         var sortJobs = rowSamples
         sortJobs[0].done += 1
         sortJobs[0].name = "A"
-        for column in TransferColumn.allCases where column != .actions {
+        for column in TransferColumn.allCases where column != .actions && column != .number {
             let key = column.sortKey
             let normal = LibrarySnapshot(sortJobs,filter:"All Downloads",lane:"All queues",search:"",sort:key)
             let reverse = LibrarySnapshot(sortJobs,filter:"All Downloads",lane:"All queues",search:"",sort:key,reversed:true)
@@ -68,11 +68,25 @@ import SwiftUI
             }
         }
         print("Column widths, visibility, persistence and two-way header sorting passed")
+        var dated = rowSamples
+        dated[0].addedAt = Date(timeIntervalSince1970:300)
+        dated[1].addedAt = Date(timeIntervalSince1970:100)
+        dated[3].addedAt = Date(timeIntervalSince1970:200)
+        func snapshot(_ order:String, filter:String = "All Downloads") -> LibrarySnapshot {
+            LibrarySnapshot(dated,filter:filter,lane:"All queues",search:"",sort:order)
+        }
+        let newest = snapshot("Newest")
+        precondition(newest.rows == [dated[0],dated[3],dated[1],dated[2]])
+        precondition(snapshot("Oldest").rows == Array(newest.rows.reversed()))
+        precondition(snapshot("Queue order").rows == dated)
+        precondition(snapshot("Name",filter:"Active").numbers[dated[0].id] == 4)
+        precondition(newest.numbers[dated[2].id] == 1)
+        print("Date-added numbering, filtering, manual queue and legacy order passed")
         for width in [460, 740, 900] {
-            let rows = TransferTableContainer(width:CGFloat(width),enabled:true,sort:.constant("Completed"),reversed:.constant(false)) { layout in
+            let rows = TransferTableContainer(width:CGFloat(width),enabled:true,sort:.constant("Newest"),reversed:.constant(false)) { layout in
                 VStack(spacing:0) {
-                    ForEach(rowSamples) { item in
-                        TransferRow(table:layout,job:item,store:store,remove:{}).padding(.horizontal,14)
+                    ForEach(newest.rows) { item in
+                        TransferRow(table:layout,number:newest.numbers[item.id]!,job:item,store:store,remove:{}).padding(.horizontal,14)
                         Divider().padding(.horizontal,22)
                     }
                 }

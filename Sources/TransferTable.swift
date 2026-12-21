@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum TransferColumn: String, CaseIterable, Codable, Identifiable {
-    case name = "Name", size = "Size", completed = "Completed"
+    case number = "#", name = "Name", size = "Size", completed = "Completed"
     case download = "Download", upload = "Upload", status = "Status", actions = "Actions"
     var id: String { rawValue }
-    var sortKey: String { self == .download ? "Speed" : rawValue }
+    var sortKey: String { self == .number ? "Newest" : self == .download ? "Speed" : rawValue }
     var ascendingFirst: Bool { self == .name || self == .status }
     var minimum: CGFloat {
         switch self {
+        case .number: 26
         case .name: 100
         case .actions: 69
         case .status: 70
@@ -32,7 +33,7 @@ struct TransferTableLayout {
     let widths: [CGFloat]
     let contentWidth: CGFloat
     let spacing: CGFloat
-    var icon: Bool { width >= 540 && (widths.first ?? 0) >= 138 }
+    var icon: Bool { width >= 540 && groups.firstIndex(of:[.name]).map { widths[$0] >= 138 } == true }
     var headerHeight: CGFloat { groups.contains { $0.count > 1 } ? 46 : 34 }
 
     init(width: CGFloat, settings: ColumnSettings = ColumnSettings()) {
@@ -40,18 +41,22 @@ struct TransferTableLayout {
         let gap = min(20, max(10, (width - 600) / 24))
         spacing = gap
         let columns: [[TransferColumn]] = width < 700
-            ? [[.name],[.size,.completed],[.download,.upload],[.status],[.actions]]
+            ? [[.number],[.name],[.size,.completed],[.download,.upload],[.status],[.actions]]
             : TransferColumn.allCases.map { [$0] }
         let visible = columns.map { $0.filter { !settings.hidden.contains($0) } }.filter { !$0.isEmpty }
         groups = visible
         var sizes = visible.map { group -> CGFloat in
-            let fallback: CGFloat = group[0] == .actions ? 69 : min(90, max(72, width / 11))
+            let fallback: CGFloat = switch group[0] {
+            case .number: 32
+            case .actions: 69
+            default: min(90, max(72, width / 11))
+            }
             let requested = group.compactMap { settings.widths[$0.id] }.max() ?? fallback
             return min(1600, max(requested, group.map(\.minimum).max()!))
         }
         let padding = 46 + gap * CGFloat(max(0, visible.count - 1))
-        if visible.first?.first == .name && settings.widths[TransferColumn.name.id] == nil {
-            sizes[0] = max(100, width - padding - sizes.dropFirst().reduce(0,+))
+        if let name = visible.firstIndex(of:[.name]), settings.widths[TransferColumn.name.id] == nil {
+            sizes[name] = max(100, width - padding - (sizes.reduce(0,+) - sizes[name]))
         }
         widths = sizes
         contentWidth = max(width, padding + sizes.reduce(0,+))
@@ -60,7 +65,7 @@ struct TransferTableLayout {
     func resized(_ settings: ColumnSettings, index: Int, delta: CGFloat) -> ColumnSettings {
         var result = settings
         // Keep earlier dividers stationary when resizing a column to the right of Name.
-        if groups.first?.first == .name { result.widths[TransferColumn.name.id] = widths[0] }
+        if let name = groups.firstIndex(of:[.name]), index > name { result.widths[TransferColumn.name.id] = widths[name] }
         let group = groups[index]
         let value = min(1600, max(group.map(\.minimum).max()!, widths[index] + delta))
         for column in group { result.widths[column.id] = value }
@@ -140,11 +145,16 @@ private struct TransferTableHeader: View {
         if column == .actions {
             Text("Actions")
         } else {
-            let selected = sort == column.sortKey
-            let ascending = column.ascendingFirst != reversed
+            let selected = sort == column.sortKey || (column == .number && sort == "Oldest")
+            let ascending = column == .number ? sort == "Oldest" : column.ascendingFirst != reversed
             Button {
-                reversed = selected ? !reversed : false
-                sort = column.sortKey
+                if column == .number {
+                    reversed = false
+                    sort = sort == "Newest" ? "Oldest" : "Newest"
+                } else {
+                    reversed = selected ? !reversed : false
+                    sort = column.sortKey
+                }
             } label: {
                 HStack(spacing:3) {
                     Text(column.rawValue).lineLimit(1).minimumScaleFactor(0.75)
@@ -157,9 +167,9 @@ private struct TransferTableHeader: View {
                 .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:column == .name ? .leading : column == .status ? .center : .trailing)
                 .contentShape(Rectangle())
             }.buttonStyle(.plain)
-                .accessibilityLabel(column.rawValue)
+                .accessibilityLabel(column == .number ? "Date added" : column.rawValue)
                 .accessibilityValue(selected ? (ascending ? "Ascending" : "Descending") : "Unsorted")
-                .help("Sort by " + column.rawValue)
+                .help(column == .number ? "Sort by date added" : "Sort by " + column.rawValue)
         }
     }
 

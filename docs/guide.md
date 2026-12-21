@@ -76,6 +76,8 @@ Settings includes an optional folder watcher, a default magnet handler button an
 
 ## Library
 
+The **#** column numbers downloads by date added. The newest download has the highest number and appears first by default. Click **#** to switch between newest and oldest first. Hover over a number to see when the download was added. Filtering keeps the numbers from the full library, so you may see gaps.
+
 The default **Table** view puts progress and errors under each filename. Size shows the total and Completed shows how much has downloaded. Narrow windows stack those values and the two transfer speeds. The first action pauses, resumes, retries or reveals a completed item in Finder. The second opens removal options. Change layouts under **… → Row style** and sorting under **… → Sort by**.
 
 Click a data column heading to sort, then click again to reverse the order. Drag the divider at a heading’s right edge to resize it. Right-click the header to show or hide columns, or choose **Reset Columns** to restore the original widths and visibility. At least one column stays visible. Stacked columns share a divider but have individual sort and visibility controls. Scroll horizontally if the columns extend past the window. Current remembers the layout on this Mac.

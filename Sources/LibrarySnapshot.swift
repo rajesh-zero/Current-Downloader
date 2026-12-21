@@ -6,16 +6,23 @@ extension Job {
     var uploadRate: Int { state == "Active" && kind == "Torrent" ? uploadSpeed ?? 0 : 0 }
 }
 
-/// One pass per library update. Sidebar totals include rows hidden by search or lane.
+/// Numbers reflect date added across the entire library. Sidebar totals include rows hidden by search or lane.
 struct LibrarySnapshot {
     let rows: [Job]
     let counts: [String:Int]
+    let numbers: [String:Int]
 
     init(_ jobs: [Job], filter: String, lane: String, search: String, sort: String, reversed: Bool = false) {
         var totals = ["All Downloads": jobs.count]
         var indices = [Int]()
         indices.reserveCapacity(jobs.count)
-        for i in jobs.indices {
+        // Queue order can change independently of the time a transfer was added.
+        // Stable sorting keeps legacy undated jobs and equal timestamps in queue order.
+        var chronological = Array(jobs.indices)
+        chronological.sort { (jobs[$0].addedAt ?? .distantPast) < (jobs[$1].addedAt ?? .distantPast) }
+        var ranks = [String:Int](minimumCapacity:jobs.count)
+        for (offset, i) in chronological.enumerated() {
+            ranks[jobs[i].id] = offset + 1
             let job = jobs[i]
             totals[job.state, default:0] += 1
             totals[job.kind, default:0] += 1
@@ -27,9 +34,11 @@ struct LibrarySnapshot {
                     || job.state.localizedCaseInsensitiveContains(search) else { continue }
             indices.append(i)
         }
+        numbers = ranks
         counts = totals
         // Preserve newest-first ties while sorting lightweight indices.
-        if sort != "Oldest" && sort != "Queue order" { indices.reverse() }
+        if sort == "Queue order" { indices.sort() }
+        else if sort != "Oldest" { indices.reverse() }
         func ordered(_ a: Int, _ b: Int) -> Bool {
             let lhs = jobs[reversed ? b : a], rhs = jobs[reversed ? a : b]
             switch sort {

@@ -117,7 +117,7 @@ struct Library: View {
             anchor = marked.contains(id) ? id : nil
         }
     }
-    private func downloadList(_ visible:[Job]) -> some View {
+    private func downloadList(_ visible:[Job], numbers:[String:Int]) -> some View {
         Group {
             if visible.isEmpty {
                 VStack(spacing: 12) {
@@ -143,7 +143,7 @@ struct Library: View {
                                 LazyVStack(spacing: 0) {
                                     ForEach(visible) { job in
                                         VStack(spacing: 0) {
-                                            TransferRow(table:table, job: job, store: store) { requestRemoval(job) }
+                                            TransferRow(table:table, number:numbers[job.id] ?? 0, job: job, store: store) { requestRemoval(job) }
                                                 .fixedSize(horizontal: false, vertical: true)
                                                 .contentShape(Rectangle())
                                                 .onTapGesture(count:2) {
@@ -296,7 +296,7 @@ struct Library: View {
         } detail: {
             GeometryReader { area in
                 VStack(spacing:0) {
-                    downloadList(visible)
+                    downloadList(visible,numbers:snapshot.numbers)
                     selectionBar(visible, size:area.size)
                 }
             }
@@ -387,6 +387,7 @@ struct Library: View {
 
 struct TransferRow: View {
     var table: TransferTableLayout? = nil
+    let number: Int
     let job: Job
     let store: QueueStore
     let remove: () -> Void
@@ -497,6 +498,11 @@ struct TransferRow: View {
                     VStack(spacing:4) {
                         ForEach(group) { column in
                             switch column {
+                            case .number:
+                                Text(String(number)).font(.subheadline).monospacedDigit()
+                                    .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                                    .frame(maxWidth:.infinity,alignment:.trailing)
+                                    .help(job.addedAt.map { "Added " + $0.formatted() } ?? "Date added unavailable")
                             case .name:
                                 HStack(spacing:12) {
                                     if table.icon { fileIcon }
