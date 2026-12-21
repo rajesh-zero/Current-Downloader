@@ -57,6 +57,15 @@ import SwiftUI
         """
         let decoded = try! JSONDecoder().decode(Update.self,from:Data(event.utf8))
         precondition(decoded.swarm?.pieceCells == cells)
+        let flat = cells.flatMap { [$0.verified, $0.available, $0.missing, $0.downloading ?? 0] }
+        var update = decoded
+        update.swarm?.pieceCells = nil
+        update.pieceCounts = flat
+        let first = update.resolvedSwarm(previous:nil)
+        precondition(first?.pieceCells == cells)
+        update.pieceCounts = nil
+        precondition(update.resolvedSwarm(previous:first)?.pieceCells == cells)
+        precondition(update.resolvedSwarm(previous:nil)?.pieceCells == nil)
         let grid = TorrentPieceGrid(cells:cells,swarm:decoded.swarm!,active:true)
         precondition(grid.detail(0).contains("1–5") && grid.detail(0).contains("20%"))
         precondition(grid.detail(999).contains(bytes(4620)))

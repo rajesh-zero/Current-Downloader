@@ -4,7 +4,13 @@ from pathlib import Path
 import libtorrent as lt
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
-from worker import connected_peers, torrent, piece_map, piece_cells, seed_complete
+from worker import connected_peers, torrent, piece_map, piece_counts, seed_complete
+def piece_cells(states):
+    counts = piece_counts(states)
+    assert len(counts) % 4 == 0
+    for i in range(0,len(counts),4):
+        yield dict(zip(("verified","available","missing","downloading"), counts[i:i+4]))
+
 assert seed_complete(1,500,1000,.5) and not seed_complete(1,499,1000,.5)
 assert seed_complete(0,0,1000,.5) and not seed_complete(2,500,1000,0)
 assert piece_map([True,False,False],[0,1,0]) == bytes([2,1,0])
@@ -90,11 +96,15 @@ with tempfile.TemporaryDirectory() as tmp:
     from unittest.mock import patch
     import worker
     seen = []
+    grids = []
     def observe(**event):
         seen.extend(event.get("peerRates",[]))
+        if "pieceCounts" in event:
+            grids.append(event["pieceCounts"])
     job["limitKiB"] = 256
     with patch.object(worker,"emit",observe):
         result, name = torrent(job,stage,client)
+    assert grids and all(len(grid) % 4 == 0 and sum(grid) > 0 for grid in grids)
     assert any(row["ip"] == "127.0.0.1" and row["port"] == seed.listen_port() for row in seen), seen
     print("Live peer IP and port match the local seeder")
     signal.alarm(0)

@@ -38,7 +38,7 @@ struct Swarm: Codable, Equatable {
     let peers, seeds, known, trackers, verified, uploaded: Int
     let health: String
     // Older history has only grouped blocks. Wait for a fresh snapshot on resume.
-    let pieceCells: [PieceCell]?
+    var pieceCells: [PieceCell]?
     var pieceLength, torrentBytes: Int?
     let preview: String?
 }
@@ -166,6 +166,20 @@ struct Update: Decodable {
     var torrentStatus: String?
     var suggestedConnections: Int?
     var done, total, speed: Int?
+    var pieceCounts: [Int]?
+
+    // Worker messages omit unchanged grids. Keep the existing history schema.
+    func resolvedSwarm(previous: Swarm?) -> Swarm? {
+        guard var current = swarm else { return previous }
+        if let counts = pieceCounts, counts.count <= 4000, counts.count.isMultiple(of: 4) {
+            current.pieceCells = stride(from:0, to:counts.count, by:4).map { i in
+                PieceCell(verified:counts[i], available:counts[i+1], missing:counts[i+2], downloading:counts[i+3])
+            }
+        } else if current.pieceCells == nil {
+            current.pieceCells = previous?.pieceCells
+        }
+        return current
+    }
 }
 
 @MainActor final class QueueStore: ObservableObject {
@@ -967,7 +981,7 @@ struct Update: Decodable {
         j.uploadSpeed = j.state == "Active" ? event.uploadSpeed ?? j.uploadSpeed : nil
         j.peerRates = j.state == "Active" ? event.peerRates ?? j.peerRates : nil
         j.requestsInFlight = j.state == "Active" ? event.requestsInFlight ?? j.requestsInFlight : nil
-        j.swarm = event.path == nil ? event.swarm ?? j.swarm : nil
+        j.swarm = event.path == nil ? event.resolvedSwarm(previous:j.swarm) : nil
         j.segmentMap = event.path == nil ? event.segmentMap ?? j.segmentMap : nil
         j.torrentStatus = event.torrentStatus ?? j.torrentStatus
         j.detail = event.detail ?? j.detail

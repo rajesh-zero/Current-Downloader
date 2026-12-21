@@ -76,7 +76,7 @@ class SpaceGuard:
 
 
 def emit(**event):
-    print(json.dumps(event), flush=True)
+    print(json.dumps(event, separators=(',', ':')), flush=True)
 
 
 def progress(done, total, speed):
@@ -1045,8 +1045,11 @@ def connected_peers(peers):
 
 def piece_map(owned, availability, queue=()):
     # One byte per piece, in torrent order. Local verification takes precedence.
-    states = bytearray(2 if have else int(i < len(availability) and availability[i] > 0)
-                       for i, have in enumerate(owned))
+    if len(availability) == len(owned):
+        states = bytearray(2 if have else count > 0 for have, count in zip(owned, availability))
+    else:
+        states = bytearray(2 if have else i < len(availability) and availability[i] > 0
+                           for i, have in enumerate(owned))
     for entry in queue:
         index = entry['piece_index']
         # libtorrent block state 1 is requested. Partial pieces waiting for
@@ -1057,7 +1060,9 @@ def piece_map(owned, availability, queue=()):
     return states
 
 
-def piece_cells(states):
+def piece_counts(states):
+    # Flat groups of four integers, decoded by Update.resolvedSwarm in Swift.
+    counts = []
     # Divide into contiguous ranges, distributing the remainder evenly.
     count = min(len(states), 1000)
     for index in range(count):
@@ -1066,8 +1071,8 @@ def piece_cells(states):
         verified = states.count(2, start, end)
         missing = states.count(0, start, end)
         downloading = states.count(3, start, end)
-        yield dict(verified=verified, downloading=downloading, missing=missing,
-                   available=end-start-verified-missing-downloading)
+        counts.extend((verified, end-start-verified-missing-downloading, missing, downloading))
+    return counts
 
 
 def add_trackers(handle, info, custom):
@@ -1125,11 +1130,16 @@ def torrent(job, stage, session=None):
     space = SpaceGuard(stage)
     shared = SharedRate(job)
     next_report = 0
+    previous_blocks = None
     seed_checked = using_seed = announced = False
     while True:
         if shared.file:
             handle.set_download_limit(shared.rate() or -1)
-        s = handle.status()
+        report = time.monotonic() >= next_report
+        flags = lt.torrent_handle.query_accurate_download_counters
+        if report:
+            flags |= lt.torrent_handle.query_pieces
+        s = handle.status(flags)
         if s.errc.value():
             raise IOError(s.errc.message())
         details = f'{s.num_peers} peers • {s.num_seeds} seeds • ↑ {s.upload_rate / 1024:.0f} KB/s'
@@ -1170,8 +1180,9 @@ def torrent(job, stage, session=None):
                 break
             status = 'Seeding'
             details = f'Seeding • {int(left)}s left • ratio {s.total_payload_upload/max(total,1):.2f} • ' + details
-        if time.monotonic() >= next_report:
-            pieces = handle.status(lt.torrent_handle.query_pieces).pieces
+        snapshot = {}
+        if report:
+            pieces = s.pieces
             availability = handle.piece_availability()
             next_report = time.monotonic() + (0.65 if len(pieces) <= 100000 else 2)
             blocks = piece_map(pieces, availability, handle.get_download_queue())
@@ -1180,13 +1191,16 @@ def torrent(job, stage, session=None):
             health = 'Verifying' if checking else ('Seed connected' if s.num_seeds else
                      'All pieces visible' if blocks and 0 not in blocks else
                      'Partial availability' if s.num_peers else 'Searching for peers')
-            emit(peerRates=connected_peers(handle.get_peer_info()),
+            if blocks != previous_blocks:
+                snapshot['pieceCounts'] = piece_counts(blocks)
+                previous_blocks = blocks
+            snapshot.update(peerRates=connected_peers(handle.get_peer_info()),
                  swarm=dict(peers=s.num_peers,seeds=s.num_seeds,known=s.list_peers,health=health,
                             trackers=len(trackers),verified=working,uploaded=s.total_payload_upload,
-                            pieceCells=list(piece_cells(blocks)), pieceLength=info.piece_length(), torrentBytes=info.total_size(),
-                            preview=playable_prefix(info,wanted,pieces)),torrentStatus=status,detail=details)
+                            pieceLength=info.piece_length(), torrentBytes=info.total_size(),
+                            preview=playable_prefix(info,wanted,pieces)))
         emit(name=info.name(), torrentStatus=status, detail=details, done=s.total_wanted_done, total=total, speed=s.download_payload_rate,
-             uploadSpeed=s.upload_payload_rate, uploaded=s.total_payload_upload)
+             uploadSpeed=s.upload_payload_rate, uploaded=s.total_payload_upload, **snapshot)
         time.sleep(.7)
     emit(uploaded=s.total_payload_upload, uploadSpeed=0)
     handle.pause()
