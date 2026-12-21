@@ -17,7 +17,7 @@ struct SharedPreferences: Codable, Equatable {
     func apply(_ settings:UserDefaults) throws {
         guard ["copy","apple","compact"].contains(profile), ["mp4","mkv","original"].contains(format),
               ["Table","Compact","Comfortable","Detailed","Columns"].contains(density),
-              ["Newest","Oldest","Name","Size","Speed","Status","Queue order"].contains(sort),
+              ["Newest","Oldest","Name","Size","Completed","Speed","Upload","Status","Queue order"].contains(sort),
               [128,192,256,320].contains(bitrate) else { throw CocoaError(.fileReadCorruptFile) }
         settings.set(profile,forKey:"videoProfile")
         settings.set(format,forKey:"preferredVideoFormat")

@@ -1,11 +1,17 @@
 import Foundation
 
+extension Job {
+    var displaySize: Int { state == "Completed" && done > 0 ? done : total }
+    var downloadRate: Int { state == "Active" ? speed : 0 }
+    var uploadRate: Int { state == "Active" && kind == "Torrent" ? uploadSpeed ?? 0 : 0 }
+}
+
 /// One pass per library update. Sidebar totals include rows hidden by search or lane.
 struct LibrarySnapshot {
     let rows: [Job]
     let counts: [String:Int]
 
-    init(_ jobs: [Job], filter: String, lane: String, search: String, sort: String) {
+    init(_ jobs: [Job], filter: String, lane: String, search: String, sort: String, reversed: Bool = false) {
         var totals = ["All Downloads": jobs.count]
         var indices = [Int]()
         indices.reserveCapacity(jobs.count)
@@ -24,13 +30,19 @@ struct LibrarySnapshot {
         counts = totals
         // Preserve newest-first ties while sorting lightweight indices.
         if sort != "Oldest" && sort != "Queue order" { indices.reverse() }
-        switch sort {
-        case "Name": indices.sort { jobs[$0].name.localizedStandardCompare(jobs[$1].name) == .orderedAscending }
-        case "Size": indices.sort { max(jobs[$0].done,jobs[$0].total) > max(jobs[$1].done,jobs[$1].total) }
-        case "Speed": indices.sort { jobs[$0].speed > jobs[$1].speed }
-        case "Status": indices.sort { jobs[$0].state < jobs[$1].state }
-        default: break
+        func ordered(_ a: Int, _ b: Int) -> Bool {
+            let lhs = jobs[reversed ? b : a], rhs = jobs[reversed ? a : b]
+            switch sort {
+            case "Name": return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            case "Size": return lhs.displaySize > rhs.displaySize
+            case "Completed": return lhs.done > rhs.done
+            case "Speed": return lhs.downloadRate > rhs.downloadRate
+            case "Upload": return lhs.uploadRate > rhs.uploadRate
+            case "Status": return lhs.state < rhs.state
+            default: return false
+            }
         }
+        if !["Newest","Oldest","Queue order"].contains(sort) { indices.sort(by:ordered) }
         rows = indices.map { jobs[$0] }
     }
 }

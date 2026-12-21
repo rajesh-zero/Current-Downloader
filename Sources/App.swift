@@ -137,9 +137,8 @@ struct Library: View {
             } else {
                 ScrollViewReader { proxy in
                     GeometryReader { viewport in
-                        let table = density == "Table" ? TransferTableLayout(width:viewport.size.width) : nil
-                        VStack(spacing:0) {
-                            if let table { TransferTableHeader(layout:table) }
+                        TransferTableContainer(width:viewport.size.width, enabled:density == "Table",
+                                               sort:$sort, reversed:$reverseSort) { table in
                             ScrollView {
                                 LazyVStack(spacing: 0) {
                                     ForEach(visible) { job in
@@ -246,6 +245,7 @@ struct Library: View {
         }
     }
     @AppStorage("queueFilter") private var queueFilter = "All queues"
+    @AppStorage("librarySortReversed") private var reverseSort = false
     @AppStorage("librarySort") private var sort = "Newest"
     @AppStorage("rowDensity") private var density = "Table"
     private struct AddRequest: Identifiable {
@@ -275,7 +275,7 @@ struct Library: View {
         }
     }
     var body: some View {
-        let snapshot = LibrarySnapshot(store.jobs, filter:filter ?? "All Downloads", lane:queueFilter, search:search, sort:sort)
+        let snapshot = LibrarySnapshot(store.jobs, filter:filter ?? "All Downloads", lane:queueFilter, search:search, sort:sort, reversed:reverseSort)
         let visible = snapshot.rows
         NavigationSplitView {
             List(selection: $filter) {
@@ -324,8 +324,8 @@ struct Library: View {
                     Picker("Queue",selection:$queueFilter) {
                         ForEach(["All queues"] + QueueStore.lanes,id:\.self) { Text($0) }
                     }
-                    Picker("Sort by",selection:$sort) {
-                        ForEach(["Newest","Oldest","Queue order","Name","Size","Speed","Status"],id:\.self) { Text($0) }
+                    Picker("Sort by",selection:Binding(get:{ sort },set:{ sort = $0; reverseSort = false })) {
+                        ForEach(["Newest","Oldest","Queue order","Name","Size","Completed","Speed","Upload","Status"],id:\.self) { Text($0) }
                     }
                     Picker("Row style",selection:$density) {
                         ForEach(["Table","Compact","Comfortable","Detailed","Columns"],id:\.self) { Text($0) }
@@ -382,79 +382,6 @@ struct Library: View {
             }
         }
         .alert("Queue error",isPresented:Binding(get:{!store.warning.isEmpty},set:{_ in store.warning=""})) {} message:{ Text(store.warning) }
-    }
-}
-
-struct TransferTableLayout {
-    let width: CGFloat
-    var paired: Bool { width < 700 }
-    var icon: Bool { width >= 540 }
-    var spacing: CGFloat { min(20, max(8, (width - 600) / 24)) }
-    var numberWidth: CGFloat { min(90, max(72, width / 11)) }
-    var statusWidth: CGFloat { min(94, max(72, width / 11)) }
-    var headerHeight: CGFloat { paired ? 46 : 34 }
-}
-
-struct TransferTableHeader: View {
-    let layout: TransferTableLayout
-    var body: some View {
-        HStack(spacing:layout.spacing) {
-            Text("Name").padding(.leading,layout.icon ? 44 : 0)
-                .frame(maxWidth:.infinity, alignment:.leading)
-            TransferMetrics(layout:layout, job:nil)
-            Text("Actions").frame(width:69)
-        }
-        .font(.system(size:11, weight:.semibold))
-        .foregroundStyle(.secondary)
-        .padding(.leading,22).padding(.trailing,24)
-        .frame(height:layout.headerHeight)
-        .background(Color.primary.opacity(0.035))
-        .overlay(alignment:.bottom) { Divider() }
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct TransferMetrics: View {
-    let layout: TransferTableLayout
-    let job: Job?
-
-    private func cell(_ title:String, value:String) -> some View {
-        Text(value).lineLimit(1).minimumScaleFactor(0.9).fixedSize(horizontal:false,vertical:true)
-            .frame(width:layout.numberWidth, alignment:.trailing)
-            .accessibilityLabel(job == nil ? title : "\(title), \(value)")
-    }
-
-    @ViewBuilder private func pair(_ first:String, _ second:String, _ a:String, _ b:String) -> some View {
-        if layout.paired {
-            VStack(alignment:.trailing,spacing:4) {
-                cell(first,value:a)
-                cell(second,value:b).opacity(job == nil ? 1 : 0.8)
-            }
-        } else {
-            cell(first,value:a)
-            cell(second,value:b)
-        }
-    }
-
-    var body: some View {
-        if let job {
-            let active = job.state == "Active"
-            let total = job.state == "Completed" && job.done > 0 ? job.done : job.total
-            let upload = job.uploadSpeed ?? 0
-            pair("Size", "Completed", total > 0 ? bytes(total) : "—", bytes(job.done))
-            pair("Download", "Upload", active ? bytes(job.speed) + "/s" : "—",
-                 active && job.kind == "Torrent" ? bytes(upload) + "/s" : "—")
-            VStack(spacing:3) {
-                Text(job.state).fontWeight(.medium)
-                    .foregroundStyle(job.state == "Failed" ? Color.red : job.state == "Completed" ? .green : active ? .accentColor : .secondary)
-                if let eta = job.remaining { Text(eta + " left").font(.caption).foregroundStyle(.secondary) }
-            }.lineLimit(1).fixedSize(horizontal:false,vertical:true).frame(width:layout.statusWidth)
-                .help(job.torrentStatus ?? job.detail)
-        } else {
-            pair("Size","Completed","Size","Completed")
-            pair("Download","Upload","Download","Upload")
-            Text("Status").frame(width:layout.statusWidth)
-        }
     }
 }
 
@@ -545,33 +472,51 @@ struct TransferRow: View {
         }.frame(maxWidth:.infinity,alignment:.leading)
     }
 
+    private var actions: some View {
+        HStack(spacing: 5) {
+            if job.state == "Completed" {
+                actionButton("magnifyingglass", "Show in Finder") { store.reveal(job) }
+            } else if job.running {
+                actionButton("pause.fill", "Pause") { store.toggle(job) }
+            } else if job.state == "Failed" {
+                actionButton("arrow.clockwise", "Retry download") { store.toggle(job) }
+            } else {
+                actionButton("play.fill", "Resume") { store.toggle(job) }
+            }
+            actionButton("xmark", "Remove from list or move to Trash", action: remove)
+                .disabled(job.state == "Active")
+        }
+        .fixedSize()
+    }
+
     var body: some View {
         HStack(spacing:table?.spacing ?? 12) {
             if let table {
-                HStack(spacing:12) {
-                    if table.icon { fileIcon }
-                    tableInfo
-                }.frame(maxWidth:.infinity,alignment:.leading)
-                TransferMetrics(layout:table,job:job).font(.system(size:12)).monospacedDigit()
+                ForEach(table.groups.indices, id:\.self) { index in
+                    let group = table.groups[index]
+                    VStack(spacing:4) {
+                        ForEach(group) { column in
+                            switch column {
+                            case .name:
+                                HStack(spacing:12) {
+                                    if table.icon { fileIcon }
+                                    tableInfo
+                                }
+                            case .actions: actions
+                            default:
+                                TransferMetric(column:column,job:job)
+                                    .font(.system(size:12)).monospacedDigit()
+                            }
+                        }
+                    }.frame(width:table.widths[index])
+                }
             } else {
                 fileIcon
                 listInfo
+                actions
             }
-            HStack(spacing: 5) {
-                if job.state == "Completed" {
-                    actionButton("magnifyingglass", "Show in Finder") { store.reveal(job) }
-                } else if job.running {
-                    actionButton("pause.fill", "Pause") { store.toggle(job) }
-                } else if job.state == "Failed" {
-                    actionButton("arrow.clockwise", "Retry download") { store.toggle(job) }
-                } else {
-                    actionButton("play.fill", "Resume") { store.toggle(job) }
-                }
-                actionButton("xmark", "Remove from list or move to Trash", action: remove)
-                    .disabled(job.state == "Active")
-            }
-            .fixedSize()
         }
+        .frame(maxWidth:.infinity, minHeight:32, alignment:.leading)
         .padding(.leading, 8)
         .padding(.trailing, 10)
         .padding(.vertical, table != nil || density == "Compact" ? 9 : 13)

@@ -78,6 +78,8 @@ Settings includes an optional folder watcher, a default magnet handler button an
 
 The default **Table** view puts progress and errors under each filename. Size shows the total and Completed shows how much has downloaded. Narrow windows stack those values and the two transfer speeds. The first action pauses, resumes, retries or reveals a completed item in Finder. The second opens removal options. Change layouts under **… → Row style** and sorting under **… → Sort by**.
 
+Click a data column heading to sort, then click again to reverse the order. Drag the divider at a heading’s right edge to resize it. Right-click the header to show or hide columns, or choose **Reset Columns** to restore the original widths and visibility. At least one column stays visible. Stacked columns share a divider but have individual sort and visibility controls. Scroll horizontally if the columns extend past the window. Current remembers the layout on this Mac.
+
 Command-click or Shift-click to select items. Press Space on a selected completed row for Quick Look. Drag completed files to other apps, or use Share in a row menu. Speed in the menu bar, a Dock badge, menu-bar-only mode, completion sounds and shortcut choices are under Settings. The New Download sheet scrolls its options on small displays.
 
 ## Automation
