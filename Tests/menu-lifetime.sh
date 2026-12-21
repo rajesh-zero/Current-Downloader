@@ -6,7 +6,7 @@ trap 'if [ -n "${server:-}" ]; then kill "$server" 2>/dev/null || true; fi; rm -
 app="$tmp/TrayCheck.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources" "$tmp/web"
 ln -s "$PWD/.venv" "$tmp/.venv"
-cp worker.py "$app/Resources/"
+cp worker.py media-rules.json "$app/Resources/"
 dd if=/dev/urandom of="$tmp/web/check.bin" bs=1024 count=512 2>/dev/null
 .venv/bin/python -u -m http.server 0 --bind 127.0.0.1 --directory "$tmp/web" > "$tmp/server" 2>&1 &
 server=$!

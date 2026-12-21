@@ -1,6 +1,35 @@
 from pathlib import Path
-import json, shutil
+import json, re, shutil
 base = Path(__file__).resolve().parent
+# Content scripts run synchronously, so no click needs to wait for an async rules fetch.
+rules = json.loads((base.parent / 'media-rules.json').read_text(encoding='utf-8'))
+if not isinstance(rules, list):
+    raise ValueError('media-rules.json must be a list')
+seen = set()
+for index, rule in enumerate(rules):
+    fields = ('host', 'path', 'query')
+    def invalid(reason):
+        raise ValueError(f'media-rules.json rule {index + 1}: {reason}')
+
+    if not isinstance(rule, dict) or set(rule) - {*fields, 'preferDirect'}:
+        invalid('expected an object with known fields')
+    if not ('host' in rule or 'path' in rule):
+        invalid('specify a host or path')
+    if any(not isinstance(rule[k], str) or not rule[k].strip() for k in fields if k in rule):
+        invalid('host, path and query must be nonempty strings')
+    if 'host' in rule and not re.fullmatch(r'[a-z0-9-]+(?:\.[a-z0-9-]+)*', rule['host']):
+        invalid('use a lowercase domain without a scheme, port or wildcard')
+    if not rule.get('path', '/').startswith('/'):
+        invalid('path must start with /')
+    if not isinstance(rule.get('preferDirect', False), bool):
+        invalid('preferDirect must be true or false')
+    match = tuple(rule.get(k) for k in fields)
+    if match in seen:
+        invalid('duplicate match')
+    seen.add(match)
+(base / 'Extension' / 'media-rules.js').write_text(
+    'const currentMediaRules = ' + json.dumps(rules) + ';\n', encoding='utf-8')
+
 dest = base / 'Firefox'
 shutil.copytree(base / 'Extension', dest, dirs_exist_ok=True)
 manifest = dest / 'manifest.json'
@@ -18,4 +47,6 @@ m['background'] = {'scripts':['background.js'], 'persistent':False}
 m['icons'] = {'48':'icon48.png', '128':'icon128.png'}
 manifest.write_text(json.dumps(m,indent=2))
 for script in safari.glob('*.js'):
+    if script.name == 'media-rules.js':
+        continue
     script.write_text(script.read_text().replace('chrome.', 'browser.'))

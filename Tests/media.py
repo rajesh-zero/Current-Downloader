@@ -102,7 +102,11 @@ with tempfile.TemporaryDirectory() as tmp:
     url = f'http://127.0.0.1:{server.server_port}/movie.mp4'
     import yt_dlp
     sys.path.insert(0, str(worker.parent))
-    from worker import media_options, selected_format
+    from worker import media_options, media_rule, selected_format
+    assert media_rule('https://m.youtube.com/watch?v=fixture') == {'host':'youtube.com'}
+    assert not media_rule('https://youtube.com.example.org/watch?v=fixture')
+    assert not media_rule('https://sample.test/view_video.php?viewkey=')
+    assert not media_rule('https://sample.test/other?viewkey=fixture')
     page = 'https://sample.test/view_video.php?viewkey=fixture'
     assert 'format_sort' not in media_options('https://sample.test/other')
     def watch_choice(quality, download=False):

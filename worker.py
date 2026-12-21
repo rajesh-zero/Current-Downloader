@@ -3,6 +3,7 @@ import concurrent.futures as futures
 from collections import deque
 import ctypes
 import errno
+import functools
 import json
 import os
 from pathlib import Path
@@ -565,16 +566,34 @@ def direct(job, stage):
     return part, name
 
 
-def is_watch_page(url):
+@functools.lru_cache(maxsize=1)
+def media_rules():
+    return json.loads(Path(__file__).with_name('media-rules.json').read_text(encoding='utf-8'))
+
+
+def media_rule(url):
+    if not url:
+        return {}
     page = urlsplit(url)
-    return page.path == '/view_video.php' and bool(parse_qs(page.query).get('viewkey'))
+    host = (page.hostname or '').rstrip('.')
+    query = parse_qs(page.query, keep_blank_values=True)
+    for rule in media_rules():
+        domain = rule.get('host')
+        if domain and host != domain and not host.endswith('.' + domain):
+            continue
+        if 'path' in rule and page.path != rule['path']:
+            continue
+        if 'query' in rule and not query.get(rule['query'], [''])[0]:
+            continue
+        return rule
+    return {}
 
 
 def media_options(url=''):
     options = dict(quiet=True, noprogress=True, noplaylist=True, playlistend=1,
                 js_runtimes={'node': {}, 'deno': {}}, socket_timeout=25,
                 color={'stdout': 'never', 'stderr': 'never'})
-    if is_watch_page(url):
+    if media_rule(url).get('preferDirect'):
         # Prefer a direct HTTP file over signed segments at equal resolution.
         options['format_sort'] = ['res', 'proto']
     return options
@@ -943,7 +962,7 @@ def media(job, stage):
         options['ratelimit'] = job['limitKiB'] * 1024
     paths = []
     options['post_hooks'] = [paths.append]
-    watch_page = is_watch_page(source)
+    watch_page = media_rule(source).get('preferDirect', False)
     log = HLSLog()
     if watch_page or urlsplit(source).path.lower().endswith('.m3u8'):
         # Never publish a file with gaps when a signed segment becomes unavailable.

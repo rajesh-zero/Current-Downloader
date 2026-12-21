@@ -22,3 +22,5 @@ Browser/Safari/
 *.dSYM/
 *.py[cod]
 /Browser/iPhone/*.shortcut
+
+/Browser/Extension/media-rules.js

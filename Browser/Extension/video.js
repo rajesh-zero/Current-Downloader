@@ -68,13 +68,17 @@
     event.stopPropagation();
     const candidates = [player.currentSrc, player.src, ...Array.from(player.querySelectorAll("source"), node => node.src)];
     const direct = candidates.find(url => /^https?:\/\//i.test(url));
-    const youtube = /(^|\.)youtube\.com$/i.test(location.hostname);
-    // Resolve the watch page again at download time instead of reusing a signed player URL.
-    const watchPage = location.pathname === "/view_video.php" && !!new URL(location.href).searchParams.get("viewkey");
+    // Match the current page at click time, including single-page navigation.
+    const page = new URL(location.href);
+    const hostName = page.hostname.replace(/\.$/, "");
+    const watchPage = currentMediaRules.some(rule =>
+      (!rule.host || hostName === rule.host || hostName.endsWith("." + rule.host)) &&
+      (!rule.path || page.pathname === rule.path) &&
+      (!rule.query || page.searchParams.get(rule.query)));
     const social = /(^|\.)(facebook|instagram)\.com$/i.test(location.hostname);
     const permalink = /\/(?:reels?|stories|videos|p|posts|tv)\/|\/watch\/?\?/.test(location.href);
     // A social feed may contain many players. Prefer a permalink in this post only.
-    let source = !youtube && !watchPage && !event.altKey && direct ? direct : location.href;
+    let source = !watchPage && !event.altKey && direct ? direct : location.href;
     if (social && !event.altKey) {
       const article = player.closest('article,[role="article"]');
       const post = article && Array.from(article.querySelectorAll('a[href]')).find(a =>

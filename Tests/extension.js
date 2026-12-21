@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
+const scripts = require("../Browser/Extension/manifest.json").content_scripts[0].js;
+const overlay = scripts.map(file => fs.readFileSync("Browser/Extension/" + file,"utf8")).join("\n");
 const events = {};
 let changed;
 class Link {
@@ -16,7 +18,7 @@ const document = {
   addEventListener:(name,f)=>events[name]=f
 };
 const chrome = {storage:{local:{get:()=>({})}, onChanged:{addListener:f=>changed=f}}};
-vm.runInNewContext(fs.readFileSync("Browser/Extension/video.js","utf8"),
+vm.runInNewContext(overlay,
   {document,location,window:{addEventListener(){}},chrome,HTMLAnchorElement:Link,URL});
 const url="https://example.test/movie.mp4?a=1&b=2";
 function click(href,props={}) {
@@ -37,7 +39,7 @@ console.log("Extension click capture, bypass and handoff passed");
 
 // The floating button passes the selected direct Story when a real HTTP source exists.
 const originalListener = changed;
-function sendStory(host, src, protectedVideo=false, preset="", path="/stories/sample/123/") {
+function sendPlayer(host, src, protectedVideo=false, preset="", path="/stories/sample/123/", expectDirect=false) {
   const watch = "https://"+host+path;
   const page = new URL(watch);
   const callbacks = {};
@@ -55,7 +57,7 @@ function sendStory(host, src, protectedVideo=false, preset="", path="/stories/sa
     createElement:()=>({append(child){this.child=child;},setAttribute(k,v){this[k]=v;},style:{setProperty(){}},attachShadow:()=>({append(b,m){button=b;menu=m;}}),
       addEventListener:(name,cb)=>callbacks['button'+name]=cb})
   };
-  vm.runInNewContext(fs.readFileSync("Browser/Extension/video.js","utf8"),
+  vm.runInNewContext(overlay,
     {document:dom,location:page,chrome,URL,innerWidth:900,window:{addEventListener(){}},
       requestAnimationFrame:fn=>fn(),getComputedStyle:()=>({visibility:"visible"})});
   changed({["quality:"+page.origin]:{newValue:"720"}},"local");
@@ -70,21 +72,26 @@ function sendStory(host, src, protectedVideo=false, preset="", path="/stories/sa
     assert.equal(page.searchParams.get("quality"),preset);
   } else callbacks.buttonclick({isTrusted:true,stopPropagation(){}});
   assert.equal(page.searchParams.get("quality"),preset || "720");
-  assert.equal(page.searchParams.get('url'),watch);
+  assert.equal(page.searchParams.get('url'),expectDirect ? src : watch);
   return page.searchParams.get("clip");
 }
 const fbClip = "https://video.test.fbcdn.net/c.mp4?sig=x&part=2";
 const igClip = "https://video.test.cdninstagram.com/c.mp4";
-assert.equal(sendStory("www.facebook.com",fbClip),fbClip);
-assert.equal(sendStory("www.facebook.com",fbClip,false,"1080"),fbClip);
-assert.equal(sendStory("www.instagram.com",igClip),igClip);
-assert.equal(sendStory("www.instagram.com","blob:https://www.instagram.com/test"),null);
-assert.equal(sendStory("www.facebook.com",fbClip,true),null);
-assert.equal(sendStory("www.facebook.com","https://video.fbcdn.net.invalid/clip.mp4"),null);
+assert.equal(sendPlayer("www.facebook.com",fbClip),fbClip);
+assert.equal(sendPlayer("www.facebook.com",fbClip,false,"1080"),fbClip);
+assert.equal(sendPlayer("www.instagram.com",igClip),igClip);
+assert.equal(sendPlayer("www.instagram.com","blob:https://www.instagram.com/test"),null);
+assert.equal(sendPlayer("www.facebook.com",fbClip,true),null);
+assert.equal(sendPlayer("www.facebook.com","https://video.fbcdn.net.invalid/clip.mp4"),null);
 console.log("Facebook and Instagram Story button sources passed");
-assert.equal(sendStory("sample.test","https://cdn.example.org/master.m3u8?token=temporary",false,"720",
+assert.equal(sendPlayer("sample.test","https://cdn.example.org/master.m3u8?token=temporary",false,"720",
   "/view_video.php?viewkey=fixture"),null);
-console.log("Watch page and quality preserved without the temporary playlist");
+const playlist = "https://cdn.example.org/master.m3u8?token=temporary";
+sendPlayer("www.youtube.com",playlist,false,"","/watch?v=fixture");
+sendPlayer("youtube.com.example.org",playlist,false,"","/watch?v=fixture",true);
+sendPlayer("sample.test",playlist,false,"","/view_video.php?viewkey=",true);
+sendPlayer("sample.test",playlist,false,"","/other?viewkey=fixture",true);
+console.log("Watch page rules, domain boundaries, quality and direct fallback passed");
 changed = originalListener;
 const originKey="capture:https://sample.test";
 changed({captureAll:{newValue:true},[originKey]:{newValue:false}},"local");
