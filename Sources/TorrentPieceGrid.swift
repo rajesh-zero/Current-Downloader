@@ -72,13 +72,41 @@ struct TorrentPieceGrid: View {
     private var tiles: some View {
         let width = columns
         let pitch = Self.pitch
-        return Canvas { context, _ in
+        return PieceCanvas(cells:cells, width:width, pitch:pitch, active:active)
+        .equatable()
+        .frame(height:CGFloat((cells.count+width-1)/width)*pitch)
+        .overlay(alignment:.topLeading) {
+            if let index = hovered, cells.indices.contains(index), cells[index].total > 0 {
+                Rectangle().stroke(.primary, lineWidth:1.5)
+                    .frame(width:pitch-1, height:pitch-1)
+                    .offset(x:CGFloat(index % width)*pitch, y:CGFloat(index / width)*pitch)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            PiecePointer { point in
+                let index = point.flatMap { Self.index(at:$0,columns:width,count:cells.count) }
+                if hovered != index { hovered = index }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// Pointer movement changes only the outline, leaving the colored paths intact.
+private struct PieceCanvas: View, Equatable {
+    let cells: [PieceCell]
+    let width: Int
+    let pitch: CGFloat
+    let active: Bool
+
+    var body: some View {
+        Canvas { context, _ in
             var paths = [Path(),Path(),Path(),Path()]
-            var marker = Path()
             for (index,cell) in cells.enumerated() where cell.total > 0 {
                 let x = CGFloat(index % width) * pitch
                 let y = CGFloat(index / width) * pitch
-                let downloading = requests(cell)
+                let downloading = active ? cell.downloading ?? 0 : 0
                 let available = cell.total - cell.verified - downloading - cell.missing
                 var left = x
                 for (state,count) in [cell.verified,available,cell.missing,downloading].enumerated() where count > 0 {
@@ -90,24 +118,12 @@ struct TorrentPieceGrid: View {
                 if downloading > 0 && CGFloat(downloading)*(pitch-1) < 1.5*CGFloat(cell.total) {
                     paths[3].addRect(CGRect(x:x+pitch-2.5,y:y,width:1.5,height:pitch-1))
                 }
-                if hovered == index {
-                    marker.addRect(CGRect(x:x,y:y,width:pitch-1,height:pitch-1))
-                }
             }
             context.fill(paths[2],with:.color(.secondary.opacity(0.35)))
             context.fill(paths[1],with:.color(.blue))
             context.fill(paths[0],with:.color(.green))
             context.fill(paths[3],with:.color(.yellow))
-            context.stroke(marker,with:.color(.primary),lineWidth:1.5)
         }
-        .frame(height:CGFloat((cells.count+width-1)/width)*pitch)
-        .overlay {
-            PiecePointer { point in
-                let index = point.flatMap { Self.index(at:$0,columns:width,count:cells.count) }
-                if hovered != index { hovered = index }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
