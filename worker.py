@@ -236,9 +236,13 @@ def direct(job, stage):
                 time.sleep(delay)
         with sample_lock:
             now = time.monotonic()
+            # A fast local transfer can deliver thousands of chunks per second.
+            # Keep one sample per 50 ms bucket, still publishing every 300 ms.
             if not samples:
                 samples.append((started, 0))
-            if transferred < samples[-1][1]:
+            elif transferred < samples[-1][1]:
+                return
+            elif now - samples[-1][0] < .05 and now - last <= .3:
                 return
             while len(samples) > 1 and now - samples[1][0] > 3:
                 samples.popleft()
@@ -272,10 +276,14 @@ def direct(job, stage):
         started = time.monotonic()
         with part.open('wb') as f:
             space.check(total, force=True)
+            position = 0
             for chunk in r.iter_content(128 * 1024):
                 shared.consume(len(chunk))
-                f.write(chunk)
-                track(f.tell(), total, f.tell())
+                written = f.write(chunk)
+                if written != len(chunk):
+                    raise IOError('Incomplete disk write')
+                position += written
+                track(position, total, position)
             if total and f.tell() != total:
                 raise requests.exceptions.ChunkedEncodingError('Incomplete file')
         emit(requestsInFlight=[])
@@ -447,19 +455,22 @@ def direct(job, stage):
                     or r.headers.get('ETag') != validator or r.headers.get('Content-Encoding','identity') != 'identity'):
                 raise ValueError('File changed or server returned an invalid range. Retry the download.')
             f.seek(lo)
+            position = lo
             for data in r.iter_content(256 * 1024):
                 if stopping.is_set():
                     return
                 with checkpoint:
                     boundary = ends[i]
-                if f.tell() + len(data) > end:
+                if position + len(data) > end:
                     raise IOError('Invalid segment length')
-                data = data[:boundary-f.tell()]
+                if position + len(data) > boundary:
+                    data = data[:boundary-position]
                 shared.consume(len(data))
                 if data and f.write(data) != len(data):
                     raise IOError('Incomplete disk write')
+                position += len(data)
                 with checkpoint:
-                    offsets[i] = f.tell()
+                    offsets[i] = position
                     transferred += len(data)
                     received = transferred
                     now = time.monotonic()
@@ -469,7 +480,7 @@ def direct(job, stage):
                         save()
                         saved_at, last_saved = now, received
                 track(baseline + received, size, received)
-                if f.tell() == ends[i]:
+                if position == ends[i]:
                     return
             if f.tell() != ends[i]:
                 raise requests.exceptions.ChunkedEncodingError('Incomplete segment')
