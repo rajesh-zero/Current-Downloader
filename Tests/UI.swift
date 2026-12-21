@@ -36,22 +36,25 @@ import SwiftUI
             row.name = "Example project – a long video filename for narrower windows.mp4"
             row.done = 26_100_000
             row.total = 104_100_000
+            if row.state == "Active" { row.kind = "Torrent"; row.uploadSpeed = 842000 }
             row.speed = row.state == "Active" ? 12_300_000 : 0
             row.detail = row.state == "Failed" ? "The link expired. Update the link and retry." : ""
             row.path = "/Users/Example/Downloads/Example.mp4"
             return row
         }
-        for width in [460, 900] {
+        for width in [460, 740, 900] {
+            let layout = TransferTableLayout(width:CGFloat(width))
             let rows = VStack(spacing:0) {
+                TransferTableHeader(layout:layout)
                 ForEach(rowSamples) { item in
-                    TransferRow(job:item,store:store,remove:{})
-                    Divider().padding(.leading,52).padding(.trailing,10)
+                    TransferRow(table:layout,job:item,store:store,remove:{}).padding(.horizontal,14)
+                    Divider().padding(.horizontal,22)
                 }
-            }.padding(.horizontal,14).frame(width:CGFloat(width)).background(Color(nsColor:.windowBackgroundColor))
+            }.frame(width:CGFloat(width)).background(Color(nsColor:.windowBackgroundColor))
             let view = NSHostingView(rootView:rows)
             view.frame.size = view.fittingSize
             view.layoutSubtreeIfNeeded()
-            precondition(view.bounds.width == CGFloat(width) && (200...300).contains(view.bounds.height))
+            precondition(view.bounds.width == CGFloat(width) && (230...320).contains(view.bounds.height))
             if let folder = ProcessInfo.processInfo.environment["PANEL_PREVIEW"],
                let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
                 view.cacheDisplay(in:view.bounds,to:bitmap)

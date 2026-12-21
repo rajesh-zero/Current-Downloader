@@ -137,67 +137,71 @@ struct Library: View {
             } else {
                 ScrollViewReader { proxy in
                     GeometryReader { viewport in
-                        ScrollView {
-                            LazyVStack(spacing: 0) {
-                                ForEach(visible) { job in
-                                    VStack(spacing: 0) {
-                                        TransferRow(job: job, store: store) { requestRemoval(job) }
-                                            .fixedSize(horizontal: false, vertical: true)
-                                            .contentShape(Rectangle())
-                                            .onTapGesture(count:2) {
-                                                if job.state == "Completed" { store.reveal(job) }
-                                                else { inspecting = job }
-                                            }
-                                            .onTapGesture { selectRow(job.id, in:visible) }
-                                            .modifier(FileDrag(job:job))
-                                            .modifier(QueueDrag(store:store,job:job,enabled:sort == "Queue order"))
-                                            .background(marked.contains(job.id) ? Color.accentColor.opacity(0.13) : Color.clear, in:RoundedRectangle(cornerRadius:6))
-                                            .contextMenu {
-                                                if job.state == "Completed", let file = job.diskItem {
-                                                    Button("Quick Look") { quickLook = file }
-                                                    ShareLink(item:file)
+                        let table = density == "Table" ? TransferTableLayout(width:viewport.size.width) : nil
+                        VStack(spacing:0) {
+                            if let table { TransferTableHeader(layout:table) }
+                            ScrollView {
+                                LazyVStack(spacing: 0) {
+                                    ForEach(visible) { job in
+                                        VStack(spacing: 0) {
+                                            TransferRow(table:table, job: job, store: store) { requestRemoval(job) }
+                                                .fixedSize(horizontal: false, vertical: true)
+                                                .contentShape(Rectangle())
+                                                .onTapGesture(count:2) {
+                                                    if job.state == "Completed" { store.reveal(job) }
+                                                    else { inspecting = job }
                                                 }
-                                                Button("Transfer Details…") { inspecting = job }
-                                                if job.state == "Failed", SocialSite.match(job.url) != nil {
-                                                    Button("Open in Media…") {
-                                                        var request = job
-                                                        request.kind = "Media"
-                                                        dialog = AddRequest(source:request)
+                                                .onTapGesture { selectRow(job.id, in:visible) }
+                                                .modifier(FileDrag(job:job))
+                                                .modifier(QueueDrag(store:store,job:job,enabled:sort == "Queue order"))
+                                                .background(marked.contains(job.id) ? Color.accentColor.opacity(0.13) : Color.clear, in:RoundedRectangle(cornerRadius:6))
+                                                .contextMenu {
+                                                    if job.state == "Completed", let file = job.diskItem {
+                                                        Button("Quick Look") { quickLook = file }
+                                                        ShareLink(item:file)
                                                     }
-                                                }
-                                                if job.kind == "Media", job.state == "Failed", QueueStore.isDirectFile(job.url) {
-                                                    Button("Retry as File…") {
-                                                        var request = job
-                                                        request.kind = "File"
-                                                        dialog = AddRequest(source:request)
+                                                    Button("Transfer Details…") { inspecting = job }
+                                                    if job.state == "Failed", SocialSite.match(job.url) != nil {
+                                                        Button("Open in Media…") {
+                                                            var request = job
+                                                            request.kind = "Media"
+                                                            dialog = AddRequest(source:request)
+                                                        }
                                                     }
-                                                }
-                                                Divider()
-                                                if job.state == "Scheduled" { Button("Start Now") { store.runNow(job) } }
-                                                if job.state == "Queued" || job.state == "Paused" || job.state == "Scheduled" {
-                                                    Button(job.priority == true ? "Normal Priority" : "High Priority") { store.prioritize(job) }
-                                                }
-                                                if let link = job.downloadLink { CopyDownloadLink(link:link) }
-                                                Button("Show Folder") { NSWorkspace.shared.open(URL(filePath:job.folder)) }
-                                                if job.state != "Active" {
+                                                    if job.kind == "Media", job.state == "Failed", QueueStore.isDirectFile(job.url) {
+                                                        Button("Retry as File…") {
+                                                            var request = job
+                                                            request.kind = "File"
+                                                            dialog = AddRequest(source:request)
+                                                        }
+                                                    }
                                                     Divider()
-                                                    Button("Remove from List") { store.remove(job) }
-                                                    if job.diskItem != nil {
-                                                        Button("Move to Trash…", role:.destructive) { requestRemoval(job, trash:true) }
+                                                    if job.state == "Scheduled" { Button("Start Now") { store.runNow(job) } }
+                                                    if job.state == "Queued" || job.state == "Paused" || job.state == "Scheduled" {
+                                                        Button(job.priority == true ? "Normal Priority" : "High Priority") { store.prioritize(job) }
+                                                    }
+                                                    if let link = job.downloadLink { CopyDownloadLink(link:link) }
+                                                    Button("Show Folder") { NSWorkspace.shared.open(URL(filePath:job.folder)) }
+                                                    if job.state != "Active" {
+                                                        Divider()
+                                                        Button("Remove from List") { store.remove(job) }
+                                                        if job.diskItem != nil {
+                                                            Button("Move to Trash…", role:.destructive) { requestRemoval(job, trash:true) }
+                                                        }
                                                     }
                                                 }
-                                            }
-                                        Divider().padding(.leading, 52).padding(.trailing, 10)
+                                            Divider().padding(.leading, table == nil ? 52 : 8).padding(.trailing, 10)
+                                        }
                                     }
                                 }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 2)
-                            .frame(maxWidth:.infinity,minHeight:viewport.size.height,alignment:.top)
-                            .background {
-                                Color.clear.contentShape(Rectangle()).onTapGesture {
-                                    marked.removeAll()
-                                    anchor = nil
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 2)
+                                .frame(maxWidth:.infinity,minHeight:max(0,viewport.size.height - (table?.headerHeight ?? 0)),alignment:.top)
+                                .background {
+                                    Color.clear.contentShape(Rectangle()).onTapGesture {
+                                        marked.removeAll()
+                                        anchor = nil
+                                    }
                                 }
                             }
                         }
@@ -243,7 +247,7 @@ struct Library: View {
     }
     @AppStorage("queueFilter") private var queueFilter = "All queues"
     @AppStorage("librarySort") private var sort = "Newest"
-    @AppStorage("rowDensity") private var density = "Compact"
+    @AppStorage("rowDensity") private var density = "Table"
     private struct AddRequest: Identifiable {
         let id = UUID()
         let source: Job?
@@ -324,7 +328,7 @@ struct Library: View {
                         ForEach(["Newest","Oldest","Queue order","Name","Size","Speed","Status"],id:\.self) { Text($0) }
                     }
                     Picker("Row style",selection:$density) {
-                        ForEach(["Compact","Comfortable","Detailed","Columns"],id:\.self) { Text($0) }
+                        ForEach(["Table","Compact","Comfortable","Detailed","Columns"],id:\.self) { Text($0) }
                     }
                     Divider()
                     Button("Copy Diagnostics",systemImage:"doc.on.doc") {
@@ -381,11 +385,85 @@ struct Library: View {
     }
 }
 
+struct TransferTableLayout {
+    let width: CGFloat
+    var paired: Bool { width < 700 }
+    var icon: Bool { width >= 540 }
+    var spacing: CGFloat { min(20, max(8, (width - 600) / 24)) }
+    var numberWidth: CGFloat { min(90, max(72, width / 11)) }
+    var statusWidth: CGFloat { min(94, max(72, width / 11)) }
+    var headerHeight: CGFloat { paired ? 46 : 34 }
+}
+
+struct TransferTableHeader: View {
+    let layout: TransferTableLayout
+    var body: some View {
+        HStack(spacing:layout.spacing) {
+            Text("Name").padding(.leading,layout.icon ? 44 : 0)
+                .frame(maxWidth:.infinity, alignment:.leading)
+            TransferMetrics(layout:layout, job:nil)
+            Text("Actions").frame(width:69)
+        }
+        .font(.system(size:11, weight:.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.leading,22).padding(.trailing,24)
+        .frame(height:layout.headerHeight)
+        .background(Color.primary.opacity(0.035))
+        .overlay(alignment:.bottom) { Divider() }
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct TransferMetrics: View {
+    let layout: TransferTableLayout
+    let job: Job?
+
+    private func cell(_ title:String, value:String) -> some View {
+        Text(value).lineLimit(1).minimumScaleFactor(0.9).fixedSize(horizontal:false,vertical:true)
+            .frame(width:layout.numberWidth, alignment:.trailing)
+            .accessibilityLabel(job == nil ? title : "\(title), \(value)")
+    }
+
+    @ViewBuilder private func pair(_ first:String, _ second:String, _ a:String, _ b:String) -> some View {
+        if layout.paired {
+            VStack(alignment:.trailing,spacing:4) {
+                cell(first,value:a)
+                cell(second,value:b).opacity(job == nil ? 1 : 0.8)
+            }
+        } else {
+            cell(first,value:a)
+            cell(second,value:b)
+        }
+    }
+
+    var body: some View {
+        if let job {
+            let active = job.state == "Active"
+            let total = job.state == "Completed" && job.done > 0 ? job.done : job.total
+            let upload = job.uploadSpeed ?? 0
+            pair("Size", "Completed", total > 0 ? bytes(total) : "—", bytes(job.done))
+            pair("Download", "Upload", active ? bytes(job.speed) + "/s" : "—",
+                 active && job.kind == "Torrent" ? bytes(upload) + "/s" : "—")
+            VStack(spacing:3) {
+                Text(job.state).fontWeight(.medium)
+                    .foregroundStyle(job.state == "Failed" ? Color.red : job.state == "Completed" ? .green : active ? .accentColor : .secondary)
+                if let eta = job.remaining { Text(eta + " left").font(.caption).foregroundStyle(.secondary) }
+            }.lineLimit(1).fixedSize(horizontal:false,vertical:true).frame(width:layout.statusWidth)
+                .help(job.torrentStatus ?? job.detail)
+        } else {
+            pair("Size","Completed","Size","Completed")
+            pair("Download","Upload","Download","Upload")
+            Text("Status").frame(width:layout.statusWidth)
+        }
+    }
+}
+
 struct TransferRow: View {
+    var table: TransferTableLayout? = nil
     let job: Job
     let store: QueueStore
     let remove: () -> Void
-    @AppStorage("rowDensity") private var density = "Compact"
+    @AppStorage("rowDensity") private var density = "Table"
     private var detail: String {
         guard job.state == "Completed" else { return job.detail }
         if job.missing == true { return "Saved item missing or replaced" }
@@ -394,49 +472,90 @@ struct TransferRow: View {
     }
     private var fraction: Double { min(1, Double(job.done) / Double(max(job.total, 1))) }
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbols[job.kind] ?? "doc")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle((colors[job.kind] ?? Color.secondary))
-                .frame(width: 32, height: 32)
-                .background((colors[job.kind] ?? Color.secondary).opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    if job.priority == true { Image(systemName:"chevron.up.2").foregroundStyle(.orange).font(.caption2) }
-                    Text(job.name).font(.body.weight(.medium)).lineLimit(1)
-                        .truncationMode(.middle).help(job.name)
-                    Spacer(minLength: 4)
-                    if let eta = job.remaining { Text(eta + " left").font(.subheadline).foregroundStyle(.secondary).fixedSize() }
-                    Text(job.state == "Active" && job.kind == "Torrent" ? (job.torrentStatus ?? "Connecting") : job.state).font(.subheadline).lineLimit(1).help(detail)
-                        .foregroundStyle(job.state == "Failed" ? Color.red : job.state == "Completed" ? .green : .secondary)
-                }
-                if job.state == "Active" || (job.state == "Paused" && job.total > 0) {
-                    HStack(spacing: 10) {
-                        if job.total > 0 {
-                            ProgressView(value: fraction).progressViewStyle(.linear)
-                                .controlSize(.mini).frame(minWidth: 40).layoutPriority(-1)
-                            Text(fraction, format: .percent.precision(.fractionLength(0)))
-                            Text("\(bytes(job.done)) / \(bytes(job.total))")
-                        } else {
-                            Text(detail).lineLimit(1)
-                            Spacer(minLength: 0)
-                            if job.done > 0 { Text(bytes(job.done)) }
-                        }
-                        if job.state == "Active" {
-                            Text(bytes(job.speed) + "/s").foregroundStyle(.primary)
-                        }
+    private var fileIcon: some View {
+        Image(systemName: symbols[job.kind] ?? "doc")
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle((colors[job.kind] ?? Color.secondary))
+            .frame(width: 32, height: 32)
+            .background((colors[job.kind] ?? Color.secondary).opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var listInfo: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                if job.priority == true { Image(systemName:"chevron.up.2").foregroundStyle(.orange).font(.caption2) }
+                Text(job.name).font(.body.weight(.medium)).lineLimit(1)
+                    .truncationMode(.middle).help(job.name)
+                Spacer(minLength: 4)
+                if let eta = job.remaining { Text(eta + " left").font(.subheadline).foregroundStyle(.secondary).fixedSize() }
+                Text(job.state == "Active" && job.kind == "Torrent" ? (job.torrentStatus ?? "Connecting") : job.state).font(.subheadline).lineLimit(1).help(detail)
+                    .foregroundStyle(job.state == "Failed" ? Color.red : job.state == "Completed" ? .green : .secondary)
+            }
+            if job.state == "Active" || (job.state == "Paused" && job.total > 0) {
+                HStack(spacing: 10) {
+                    if job.total > 0 {
+                        ProgressView(value: fraction).progressViewStyle(.linear)
+                            .controlSize(.mini).frame(minWidth: 40).layoutPriority(-1)
+                        Text(fraction, format: .percent.precision(.fractionLength(0)))
+                        Text("\(bytes(job.done)) / \(bytes(job.total))")
+                    } else {
+                        Text(detail).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if job.done > 0 { Text(bytes(job.done)) }
                     }
-                    .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
-                    .lineLimit(1).help(detail)
-                } else if !detail.isEmpty {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle).help(job.state == "Completed" ? job.path : detail).textSelection(.enabled)
+                    if job.state == "Active" {
+                        Text(bytes(job.speed) + "/s").foregroundStyle(.primary)
+                    }
                 }
-                if density == "Detailed" {
-                    Text(job.kind + " · " + job.folder).font(.subheadline).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
+                .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                .lineLimit(1).help(detail)
+            } else if !detail.isEmpty {
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle).help(job.state == "Completed" ? job.path : detail).textSelection(.enabled)
+            }
+            if density == "Detailed" {
+                Text(job.kind + " · " + job.folder).font(.subheadline).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+        }
+    }
+
+    private var tableInfo: some View {
+        VStack(alignment:.leading, spacing:5) {
+            HStack(spacing:5) {
+                if job.priority == true { Image(systemName:"chevron.up.2").foregroundStyle(.orange).font(.caption2) }
+                Text(verbatim:job.name).font(.body.weight(.medium)).lineLimit(1)
+                    .truncationMode(.middle).help(job.name)
+            }
+            if job.total > 0 && (job.state == "Active" || job.state == "Paused") {
+                HStack(spacing:8) {
+                    ProgressView(value:fraction).progressViewStyle(.linear).controlSize(.mini)
+                    Text(fraction,format:.percent.precision(.fractionLength(0))).monospacedDigit().fixedSize()
+                }.font(.subheadline).foregroundStyle(.secondary)
+                    .help(job.torrentStatus ?? detail)
+            } else {
+                let message = job.state == "Completed" && job.missing != true
+                    ? URL(filePath:job.path).deletingLastPathComponent().lastPathComponent : detail
+                if !message.isEmpty {
+                    Text(verbatim:message).font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.tail).help(job.state == "Completed" ? job.path : message)
+                        .textSelection(.enabled)
                 }
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+
+    var body: some View {
+        HStack(spacing:table?.spacing ?? 12) {
+            if let table {
+                HStack(spacing:12) {
+                    if table.icon { fileIcon }
+                    tableInfo
+                }.frame(maxWidth:.infinity,alignment:.leading)
+                TransferMetrics(layout:table,job:job).font(.system(size:12)).monospacedDigit()
+            } else {
+                fileIcon
+                listInfo
             }
             HStack(spacing: 5) {
                 if job.state == "Completed" {
@@ -455,7 +574,7 @@ struct TransferRow: View {
         }
         .padding(.leading, 8)
         .padding(.trailing, 10)
-        .padding(.vertical, density == "Compact" ? 9 : 13)
+        .padding(.vertical, table != nil || density == "Compact" ? 9 : 13)
     }
 
     private func actionButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {

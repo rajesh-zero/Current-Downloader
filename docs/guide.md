@@ -76,7 +76,9 @@ Settings includes an optional folder watcher, a default magnet handler button an
 
 ## Library
 
-The toolbar menu has sorting and row styles including a column view. Command-click or Shift-click to select items. Press Space on a selected completed row for Quick Look. Drag completed files to other apps, or use Share in a row menu. Speed in the menu bar, a Dock badge, menu-bar-only mode, completion sounds and shortcut choices are under Settings. The New Download sheet scrolls its options on small displays.
+The default **Table** view puts progress and errors under each filename. Size shows the total and Completed shows how much has downloaded. Narrow windows stack those values and the two transfer speeds. The first action pauses, resumes, retries or reveals a completed item in Finder. The second opens removal options. Change layouts under **… → Row style** and sorting under **… → Sort by**.
+
+Command-click or Shift-click to select items. Press Space on a selected completed row for Quick Look. Drag completed files to other apps, or use Share in a row menu. Speed in the menu bar, a Dock badge, menu-bar-only mode, completion sounds and shortcut choices are under Settings. The New Download sheet scrolls its options on small displays.
 
 ## Automation
 
