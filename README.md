@@ -2,15 +2,17 @@
 
 A native macOS download manager for direct files, web media and BitTorrent. Start a transfer with **⌘N**, then close the window and follow its progress from the menu bar.
 
-**[Download Current 0.9.22 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.22/Current-0.9.22-arm64.dmg)** · [Installation and first launch](docs/install.md)
+**[Download Current 0.9.23 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.23/Current-0.9.23-arm64.dmg)** · [Installation and first launch](docs/install.md)
 
-Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.22) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
+New in 0.9.23 — Resize, hide and sort columns, click **#** to order downloads by date added, and right-click a transfer to copy its original link.
+
+Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.23) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
 
 ![Current showing a paused download](docs/images/current-app.png)
 
 **[User guide](docs/guide.md)** · **[Development and testing](docs/development.md)** · **[iPhone handoff](Browser/iPhone/Setup.md)** · **[Contributing](CONTRIBUTING.md)**
 
-## What changed in 0.9.22
+## What changed in 0.9.23
 
 New installations now ask whether to encrypt download history. You can skip Keychain access and save history in plain text, or enable encryption with Mac authentication. Existing encrypted histories stay protected. Change the setting anytime under **Settings → Download history**.
 
@@ -51,7 +53,7 @@ For browser capture, open **Settings → Browser Setup**. Local Safari builds ma
 
 Quit Current from the menu bar, run `git pull --ff-only` and `./build.sh`, then replace the installed app. Keep the Current Keychain entry if your history is encrypted. macOS may request approval after a rebuild.
 
-Current 0.9.22 includes **Settings → Download history → Encrypt download history**. First launch offers optional encryption. Skipping it saves history, including private links, in plain text. Existing encrypted queues stay encrypted. See the [history and privacy guide](docs/guide.md#download-history).
+Current 0.9.23 includes **Settings → Download history → Encrypt download history**. First launch offers optional encryption. Skipping it saves history, including private links, in plain text. Existing encrypted queues stay encrypted. See the [history and privacy guide](docs/guide.md#download-history).
 
 Automatic link inspection can contact the source before you click Download. You can disable it in Settings. Torrent peers can see your network address. Review [data storage and limits](docs/guide.md#data-and-limits) before sharing logs or exporting your queue.
 

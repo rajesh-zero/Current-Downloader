@@ -9,11 +9,19 @@ import SwiftUI
         store.jobs = ["Active","Completed","Failed","Paused"].map {
             Job(url:"",kind:"File",quality:"Best",folder:temp.path,name:"Example.mp4",state:$0,done:10,total:20)
         }
+        let signedLink = "https://example.org/master.m3u8?hash=a+b%3D&validto=123"
+        let pasteboard = NSPasteboard.withUniqueName()
+        CopyDownloadLink(link:signedLink).copy(to:pasteboard)
+        precondition(pasteboard.string(forType:.string) == signedLink)
+        precondition(pasteboard.types?.contains(where: { $0.rawValue == "org.nspasteboard.source" }) == true)
+        pasteboard.releaseGlobally()
+        print("Copy Download Link preserved the signed query on an isolated pasteboard")
         let sample = store.jobs
         for order in ["Newest","Oldest","Queue order","Name","Size","Speed","Status"] {
             let result = LibrarySnapshot(sample, filter:"All Downloads", lane:"All queues", search:"", sort:order)
             var expected = Array(sample.reversed())
             if order == "Oldest" || order == "Queue order" { expected = sample }
+            if order == "Size" { expected = [sample[3], sample[2], sample[0], sample[1]] }
             if order == "Status" { expected.sort { $0.state < $1.state } }
             precondition(result.rows == expected)
             precondition(result.counts["File"] == 4 && result.counts["Completed"] == 1)
@@ -24,6 +32,76 @@ import SwiftUI
         let library = NSHostingView(rootView:Library(store:store).frame(width:960,height:620))
         library.layoutSubtreeIfNeeded()
         precondition(library.fittingSize.width == 960)
+        let rowSamples = sample.map { item in
+            var row = item
+            row.name = "Example project – a long video filename for narrower windows.mp4"
+            row.done = 26_100_000
+            row.total = 104_100_000
+            if row.state == "Active" { row.kind = "Torrent"; row.uploadSpeed = 842000 }
+            row.speed = row.state == "Active" ? 12_300_000 : 0
+            row.detail = row.state == "Failed" ? "The link expired. Update the link and retry." : ""
+            row.path = "/Users/Example/Downloads/Example.mp4"
+            return row
+        }
+        let firstLayout = TransferTableLayout(width:900)
+        var custom = firstLayout.resized(ColumnSettings(), index:2, delta:40)
+        let resized = TransferTableLayout(width:900, settings:custom)
+        precondition(resized.widths[1] == firstLayout.widths[1] && resized.widths[2] == firstLayout.widths[2] + 40)
+        custom.show(.upload,false)
+        custom.show(.actions,false)
+        let restored = try! JSONDecoder().decode(ColumnSettings.self,from:JSONEncoder().encode(custom))
+        let hidden = TransferTableLayout(width:900,settings:restored)
+        precondition(restored == custom && hidden.groups.flatMap { $0 } == [.number,.name,.size,.completed,.download,.status])
+        for column in TransferColumn.allCases { custom.show(column,false) }
+        precondition(custom.hidden.count == TransferColumn.allCases.count - 1)
+        var sortJobs = rowSamples
+        sortJobs[0].done += 1
+        sortJobs[0].name = "A"
+        for column in TransferColumn.allCases where column != .actions && column != .number {
+            let key = column.sortKey
+            let normal = LibrarySnapshot(sortJobs,filter:"All Downloads",lane:"All queues",search:"",sort:key)
+            let reverse = LibrarySnapshot(sortJobs,filter:"All Downloads",lane:"All queues",search:"",sort:key,reversed:true)
+            if column == .size {
+                precondition(normal.rows.last == sortJobs[1] && reverse.rows.first == sortJobs[1])
+            } else {
+                precondition(normal.rows.first == sortJobs[0] && reverse.rows.last == sortJobs[0])
+            }
+        }
+        print("Column widths, visibility, persistence and two-way header sorting passed")
+        var dated = rowSamples
+        dated[0].addedAt = Date(timeIntervalSince1970:300)
+        dated[1].addedAt = Date(timeIntervalSince1970:100)
+        dated[3].addedAt = Date(timeIntervalSince1970:200)
+        func snapshot(_ order:String, filter:String = "All Downloads") -> LibrarySnapshot {
+            LibrarySnapshot(dated,filter:filter,lane:"All queues",search:"",sort:order)
+        }
+        let newest = snapshot("Newest")
+        precondition(newest.rows == [dated[0],dated[3],dated[1],dated[2]])
+        precondition(snapshot("Oldest").rows == Array(newest.rows.reversed()))
+        precondition(snapshot("Queue order").rows == dated)
+        precondition(snapshot("Name",filter:"Active").numbers[dated[0].id] == 4)
+        precondition(newest.numbers[dated[2].id] == 1)
+        print("Date-added numbering, filtering, manual queue and legacy order passed")
+        for width in [460, 740, 900] {
+            let rows = TransferTableContainer(width:CGFloat(width),enabled:true,sort:.constant("Newest"),reversed:.constant(false)) { layout in
+                VStack(spacing:0) {
+                    ForEach(newest.rows) { item in
+                        TransferRow(table:layout,number:newest.numbers[item.id]!,job:item,store:store,remove:{}).padding(.horizontal,14)
+                        Divider().padding(.horizontal,22)
+                    }
+                }
+            }.frame(width:CGFloat(width)).background(Color(nsColor:.windowBackgroundColor))
+            let view = NSHostingView(rootView:rows)
+            view.frame.size = view.fittingSize
+            view.layoutSubtreeIfNeeded()
+            precondition(view.bounds.width == CGFloat(width) && (230...320).contains(view.bounds.height))
+            if let folder = ProcessInfo.processInfo.environment["PANEL_PREVIEW"],
+               let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
+                view.cacheDisplay(in:view.bounds,to:bitmap)
+                try! bitmap.representation(using:.png,properties:[:])!.write(to:
+                    URL(filePath:folder).appending(path:"Rows-\(width).png"))
+            }
+        }
         for kind in ["File","Media","Torrent"] {
             let view = NSHostingView(rootView:AddView(initial:kind,existing:[]) { _ in })
             view.layoutSubtreeIfNeeded()

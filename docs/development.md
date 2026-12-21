@@ -10,11 +10,34 @@ Start with the [build instructions](../README.md). Run commands from the reposit
 | `Sources/Queue.swift` | Job state, scheduling and worker messages |
 | `Sources/DownloadInspector.swift` | Selected transfer, HTTP ranges and torrent views |
 | `Sources/History*.swift` | Queue persistence, encryption and helper communication |
+| [`media-rules.json`](../media-rules.json) | Watch pages and direct file preferences shared by the browser extensions and media engine |
 | `worker.py` | Direct transfers, media extraction, conversion and BitTorrent |
 | `Browser/Extension/` | Shared extension source. The build generates Firefox and Safari copies. |
 | `Safari/` | Native Safari extension and entitlements |
 | `Tools/` | Runtime assembly, icons, dependency notices, signing and packaging |
 | `Tests/` | Swift, Python, shell and JavaScript checks |
+
+## Add a media site
+
+Edit [`media-rules.json`](../media-rules.json) and add an object to the array. For example, to send a site's watch page to Current and prefer a direct file at the selected resolution, use this rule.
+
+```json
+{
+  "host": "video.example.org",
+  "path": "/watch",
+  "query": "id",
+  "preferDirect": true
+}
+```
+
+- The floating button sends the page URL for a match. Current resolves it again when starting or retrying a download. The page must already be supported by the extractor.
+- Each rule needs a host or a path. All supplied conditions must match. Put specific rules first, since the first match sets the download preference.
+- `host` matches the lowercase domain and its subdomains. `path` matches the exact URL path. `query` names a required parameter whose first value must be nonempty. Omit the path and query to cover a whole domain.
+- `preferDirect` defaults to false. Enabling it favors direct HTTP files over streaming playlists of equal resolution. Explicit stream choices still apply.
+
+Keep private URLs, tokens and cookies out of the file. Login handling and permission checks stay in the site integrations.
+
+Run `./build.sh` and reload the extension and page. For extension-only testing, run `python3 Browser/package.py` before loading the unpacked extension or running `node Tests/extension.js`. Packaging validates the rules and generates `media-rules.js` for Chromium, Firefox and Safari. The worker reads the same JSON from its resources.
 
 ## Development loop
 

@@ -5,7 +5,7 @@ tmp=$(mktemp -d)
 trap 'if [ -n "${server:-}" ]; then kill "$server"; fi; rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/Smoke.app/Contents/"{MacOS,Resources}
 ln -s "$PWD/.venv" "$tmp/.venv"
-cp worker.py "$tmp/Smoke.app/Contents/Resources/"
+cp worker.py media-rules.json "$tmp/Smoke.app/Contents/Resources/"
 if [ -d Current.app/Contents/Resources/runtime ]; then
   cp -cR Current.app/Contents/Resources/runtime "$tmp/Smoke.app/Contents/Resources/"
   unlink "$tmp/.venv"

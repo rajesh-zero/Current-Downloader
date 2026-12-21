@@ -616,6 +616,7 @@ struct TransferDetails: View {
                         Text(job.path.isEmpty ? job.folder : job.path).lineLimit(3).textSelection(.enabled)
                     }
                 }
+                if let link = job.downloadLink { DownloadLinkRow(link:link) }
                 if job.kind == "Torrent", ["Paused","Failed"].contains(job.state) {
                     EditTorrent(store:store,job:job)
                 }
@@ -642,10 +643,10 @@ struct TransferDetails: View {
                 if let map = job.segmentMap, job.total > 0 {
                     RangeMap(ranges:map, size:job.total,requests:job.state == "Active" ? job.requestsInFlight ?? [] : [])
                 }
-                if job.kind == "File" && ["Paused","Failed"].contains(job.state) {
+                if job.canRefreshLink {
                     Divider()
                     Text("Refresh an expired link").font(.headline)
-                    Text("Use a fresh URL for the same server and file path. Partial ranges resume only when the size and strong ETag still match.").font(.caption).foregroundStyle(.secondary)
+                    Text(job.kind == "Media" ? "Paste a fresh playlist link from the same server and path. The signed query can change." : "Use a fresh URL for the same server and file path. Partial ranges resume only when the size and strong ETag still match.").font(.caption).foregroundStyle(.secondary)
                     TextField("Fresh download URL",text:$replacement).textFieldStyle(.roundedBorder)
                     Button("Update Link and Retry") {
                         store.refresh(job, with:replacement)

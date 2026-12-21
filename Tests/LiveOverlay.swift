@@ -18,7 +18,10 @@ import WebKit
         let browserStub = """
         const browser = { storage: {local:{get:async () => ({})}, onChanged:{addListener(){}}} };
         """
-        let script = try! String(contentsOfFile:"Current.app/Contents/PlugIns/CurrentSafari.appex/Contents/Resources/video.js",encoding:.utf8)
+        let resources = "Current.app/Contents/PlugIns/CurrentSafari.appex/Contents/Resources/"
+        let script = ["media-rules.js", "video.js"].map {
+            try! String(contentsOfFile:resources + $0,encoding:.utf8)
+        }.joined(separator:"\n")
         let probe = """
         const timer = setInterval(() => {
           const v = [...document.querySelectorAll(location.hostname==="www.youtube.com"?"#movie_player video":"video")].find(v=>v.offsetWidth>=220 && v.offsetHeight>=110);

@@ -18,6 +18,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         requests.append(self.path)
+        if self.path.endswith('.ts?token=expired'):
+            self.send_error(410)
+            return
         super().do_GET()
 
     def log_message(self, *args):
@@ -97,6 +100,30 @@ with tempfile.TemporaryDirectory() as tmp:
     print('Tab title, duplicate names, Unicode, directory safety and converted extension passed')
     print('Long signed MKV, no automatic media extraction, preserved query and manual conversion passed')
     url = f'http://127.0.0.1:{server.server_port}/movie.mp4'
+    import yt_dlp
+    sys.path.insert(0, str(worker.parent))
+    from worker import media_options, media_rule, selected_format
+    assert media_rule('https://m.youtube.com/watch?v=fixture') == {'host':'youtube.com'}
+    assert not media_rule('https://youtube.com.example.org/watch?v=fixture')
+    assert not media_rule('https://sample.test/view_video.php?viewkey=')
+    assert not media_rule('https://sample.test/other?viewkey=fixture')
+    page = 'https://sample.test/view_video.php?viewkey=fixture'
+    assert 'format_sort' not in media_options('https://sample.test/other')
+    def watch_choice(quality, download=False):
+        options = media_options(page)
+        options.update(format=selected_format(dict(quality=quality)),outtmpl=tmp+'/watch.%(ext)s')
+        with yt_dlp.YoutubeDL(options) as ydl:
+            return ydl.process_ie_result(dict(id='fixture', title='Example', extractor='fixture',
+                formats=[dict(url=url, height=180, format_id='direct', ext='mp4'),
+                         dict(url=url.replace('movie.mp4','180.m3u8'),height=180,format_id='playlist',ext='mp4',protocol='m3u8_native'),
+                         dict(url=url.replace('movie.mp4','360.m3u8'),height=360,format_id='hd',ext='mp4',protocol='m3u8_native')]),
+                download=download)['format_id']
+    assert watch_choice('Best') == 'hd'
+    assert watch_choice('stream:playlist') == 'playlist'
+    assert watch_choice('height:180',True) == 'direct'
+    tracks = json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_streams',tmp+'/watch.mp4']))['streams']
+    assert {'video','audio'} <= {s['codec_type'] for s in tracks}
+    print('Watch page quality, explicit HLS choice and direct MP4 with audio passed')
     target = run(kind='Media',id=str(uuid.uuid4()),folder=tmp,quality='MP3',audioKbps=256)['path']
     rate = subprocess.check_output(['ffprobe','-v','error','-of','csv=p=0','-show_entries','stream=bit_rate',target])
     assert int(rate) == 256000, rate
@@ -121,6 +148,23 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(collection['links']) == 2, collection
     assert set(collection['titles']) == set(collection['links'])
     print('Playlist extraction and title matching passed')
+    # A valid signed playlist can point to a segment the CDN no longer serves.
+    url = f'http://127.0.0.1:{server.server_port}/signed.m3u8?token=private-test'
+    playlist = (web / '180.m3u8').read_text()
+    (web / 'signed.m3u8').write_text(playlist.replace('.ts', '.ts?token=expired'))
+    run(action='detect')
+    signed = dict(kind='Media',id=str(uuid.uuid4()),folder=tmp,quality='Best',videoFormat='mp4')
+    failure = subprocess.run([sys.executable, '-I', worker], text=True, capture_output=True,
+                             input=json.dumps(dict(url=url, **signed)), timeout=30)
+    assert failure.returncode != 0, failure.stdout
+    message = json.loads(failure.stdout.splitlines()[-1])['error']
+    assert '410' in message and 'fresh' in message and 'token' not in message, message
+    url = url.replace('private-test','renewed')
+    (web / 'signed.m3u8').write_text(playlist.replace('.ts', '.ts?token=renewed'))
+    restored = run(**signed)['path']
+    assert any(path.endswith('.ts?token=renewed') for path in requests)
+    assert Path(restored).stat().st_size > 0
+    print('Signed HLS failure and refreshed link passed')
     server.shutdown()
     server.server_close()
     print('HLS inspection, exact video height and audio-only download passed')

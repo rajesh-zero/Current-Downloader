@@ -1,0 +1,10 @@
+[
+  {
+    "host": "youtube.com"
+  },
+  {
+    "path": "/view_video.php",
+    "query": "viewkey",
+    "preferDirect": true
+  }
+]

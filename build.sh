@@ -28,7 +28,7 @@ else
 fi
 swiftc "$optimization" Tools/NativeHTTP.swift -o "$app/MacOS/CurrentHTTP"
 sign_current "$app/MacOS/CurrentHTTP"
-cp worker.py "$app/Resources/"
+cp worker.py media-rules.json "$app/Resources/"
 cp Info.plist "$app/"
 .venv/bin/python Browser/package.py
 cp -R Browser/{Extension,Firefox,iPhone,Setup.html} "$app/Resources/Browser/"

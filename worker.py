@@ -3,6 +3,7 @@ import concurrent.futures as futures
 from collections import deque
 import ctypes
 import errno
+import functools
 import json
 import os
 from pathlib import Path
@@ -565,10 +566,37 @@ def direct(job, stage):
     return part, name
 
 
-def media_options():
-    return dict(quiet=True, noprogress=True, noplaylist=True, playlistend=1,
+@functools.lru_cache(maxsize=1)
+def media_rules():
+    return json.loads(Path(__file__).with_name('media-rules.json').read_text(encoding='utf-8'))
+
+
+def media_rule(url):
+    if not url:
+        return {}
+    page = urlsplit(url)
+    host = (page.hostname or '').rstrip('.')
+    query = parse_qs(page.query, keep_blank_values=True)
+    for rule in media_rules():
+        domain = rule.get('host')
+        if domain and host != domain and not host.endswith('.' + domain):
+            continue
+        if 'path' in rule and page.path != rule['path']:
+            continue
+        if 'query' in rule and not query.get(rule['query'], [''])[0]:
+            continue
+        return rule
+    return {}
+
+
+def media_options(url=''):
+    options = dict(quiet=True, noprogress=True, noplaylist=True, playlistend=1,
                 js_runtimes={'node': {}, 'deno': {}}, socket_timeout=25,
                 color={'stdout': 'never', 'stderr': 'never'})
+    if media_rule(url).get('preferDirect'):
+        # Prefer a direct HTTP file over signed segments at equal resolution.
+        options['format_sort'] = ['res', 'proto']
+    return options
 
 
 def inspect_playlist(url):
@@ -730,7 +758,7 @@ def selected_format(job):
 
 def inspect_media(url, job=None):
     import yt_dlp
-    with yt_dlp.YoutubeDL(media_options()) as ydl:
+    with yt_dlp.YoutubeDL(media_options(url)) as ydl:
         if job:
             load_session(ydl, job)
         item = ydl.extract_info(url, download=False)
@@ -871,6 +899,21 @@ def record_stream(job, stage):
     return output, time.strftime('Recording %Y-%m-%d %H-%M-%S.mkv')
 
 
+class HLSLog:
+    """Remember only the status code when yt-dlp replaces it with an empty-file error."""
+    status = None
+
+    def warning(self, message):
+        match = re.search(r'HTTP Error (401|403|404|410)\b', message)
+        if match:
+            self.status = match.group(1)
+
+    error = warning
+
+    def debug(self, message):
+        pass
+
+
 def media(job, stage):
     if job.get('recordSeconds') is not None:
         return record_stream(job, stage)
@@ -891,7 +934,8 @@ def media(job, stage):
             emit(detail='Processing media', done=0, total=0, speed=0)
 
     quality = job['quality']
-    options = dict(**media_options(), progress_hooks=[update],
+    source = social_source(job)
+    options = dict(**media_options(source), progress_hooks=[update],
                    outtmpl=str(stage / '%(title).120B.%(ext)s'),
                    final_ext=None, windowsfilenames=True)
     audio_formats = {'Audio': 'best', 'MP3': 'mp3', 'M4A': 'm4a', 'FLAC': 'flac', 'WAV': 'wav', 'Opus': 'opus'}
@@ -918,10 +962,24 @@ def media(job, stage):
         options['ratelimit'] = job['limitKiB'] * 1024
     paths = []
     options['post_hooks'] = [paths.append]
-    source = social_source(job)
+    watch_page = media_rule(source).get('preferDirect', False)
+    log = HLSLog()
+    if watch_page or urlsplit(source).path.lower().endswith('.m3u8'):
+        # Never publish a file with gaps when a signed segment becomes unavailable.
+        options.update(logger=log, skip_unavailable_fragments=False, fragment_retries=2)
     with yt_dlp.YoutubeDL(options) as ydl:
         load_session(ydl, job)
-        ydl.download([source])
+        try:
+            ydl.download([source])
+        except yt_dlp.utils.DownloadError as error:
+            if log.status:
+                if watch_page:
+                    raise ValueError(f'The server refused this media (HTTP {log.status}). Retry to refresh '
+                                     'the stream from the page or select another quality.') from error
+                raise ValueError(f'The server refused or removed part of this stream (HTTP {log.status}). '
+                                 'Reopen the original page and get a fresh link. '
+                                 'Use Transfer Details to update the link and retry.') from error
+            raise
     if not paths:
         raise ValueError('No downloadable media found')
     file = Path(paths[-1])
