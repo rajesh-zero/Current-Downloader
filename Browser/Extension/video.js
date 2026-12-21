@@ -69,11 +69,12 @@
     const candidates = [player.currentSrc, player.src, ...Array.from(player.querySelectorAll("source"), node => node.src)];
     const direct = candidates.find(url => /^https?:\/\//i.test(url));
     const youtube = /(^|\.)youtube\.com$/i.test(location.hostname);
-    // YouTube player sources may be temporary, video-only or advertising streams.
+    // Resolve the watch page again at download time instead of reusing a signed player URL.
+    const watchPage = location.pathname === "/view_video.php" && !!new URL(location.href).searchParams.get("viewkey");
     const social = /(^|\.)(facebook|instagram)\.com$/i.test(location.hostname);
     const permalink = /\/(?:reels?|stories|videos|p|posts|tv)\/|\/watch\/?\?/.test(location.href);
     // A social feed may contain many players. Prefer a permalink in this post only.
-    let source = !youtube && !event.altKey && direct ? direct : location.href;
+    let source = !youtube && !watchPage && !event.altKey && direct ? direct : location.href;
     if (social && !event.altKey) {
       const article = player.closest('article,[role="article"]');
       const post = article && Array.from(article.querySelectorAll('a[href]')).find(a =>

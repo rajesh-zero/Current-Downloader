@@ -565,10 +565,19 @@ def direct(job, stage):
     return part, name
 
 
-def media_options():
-    return dict(quiet=True, noprogress=True, noplaylist=True, playlistend=1,
+def is_watch_page(url):
+    page = urlsplit(url)
+    return page.path == '/view_video.php' and bool(parse_qs(page.query).get('viewkey'))
+
+
+def media_options(url=''):
+    options = dict(quiet=True, noprogress=True, noplaylist=True, playlistend=1,
                 js_runtimes={'node': {}, 'deno': {}}, socket_timeout=25,
                 color={'stdout': 'never', 'stderr': 'never'})
+    if is_watch_page(url):
+        # Prefer a direct HTTP file over signed segments at equal resolution.
+        options['format_sort'] = ['res', 'proto']
+    return options
 
 
 def inspect_playlist(url):
@@ -730,7 +739,7 @@ def selected_format(job):
 
 def inspect_media(url, job=None):
     import yt_dlp
-    with yt_dlp.YoutubeDL(media_options()) as ydl:
+    with yt_dlp.YoutubeDL(media_options(url)) as ydl:
         if job:
             load_session(ydl, job)
         item = ydl.extract_info(url, download=False)
@@ -906,7 +915,8 @@ def media(job, stage):
             emit(detail='Processing media', done=0, total=0, speed=0)
 
     quality = job['quality']
-    options = dict(**media_options(), progress_hooks=[update],
+    source = social_source(job)
+    options = dict(**media_options(source), progress_hooks=[update],
                    outtmpl=str(stage / '%(title).120B.%(ext)s'),
                    final_ext=None, windowsfilenames=True)
     audio_formats = {'Audio': 'best', 'MP3': 'mp3', 'M4A': 'm4a', 'FLAC': 'flac', 'WAV': 'wav', 'Opus': 'opus'}
@@ -933,10 +943,9 @@ def media(job, stage):
         options['ratelimit'] = job['limitKiB'] * 1024
     paths = []
     options['post_hooks'] = [paths.append]
-    source = social_source(job)
-    hls = urlsplit(source).path.lower().endswith('.m3u8')
+    watch_page = is_watch_page(source)
     log = HLSLog()
-    if hls:
+    if watch_page or urlsplit(source).path.lower().endswith('.m3u8'):
         # Never publish a file with gaps when a signed segment becomes unavailable.
         options.update(logger=log, skip_unavailable_fragments=False, fragment_retries=2)
     with yt_dlp.YoutubeDL(options) as ydl:
@@ -945,6 +954,9 @@ def media(job, stage):
             ydl.download([source])
         except yt_dlp.utils.DownloadError as error:
             if log.status:
+                if watch_page:
+                    raise ValueError(f'The server refused this media (HTTP {log.status}). Retry to refresh '
+                                     'the stream from the page or select another quality.') from error
                 raise ValueError(f'The server refused or removed part of this stream (HTTP {log.status}). '
                                  'Reopen the original page and get a fresh link. '
                                  'Use Transfer Details to update the link and retry.') from error

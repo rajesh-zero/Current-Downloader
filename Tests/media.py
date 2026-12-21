@@ -100,6 +100,26 @@ with tempfile.TemporaryDirectory() as tmp:
     print('Tab title, duplicate names, Unicode, directory safety and converted extension passed')
     print('Long signed MKV, no automatic media extraction, preserved query and manual conversion passed')
     url = f'http://127.0.0.1:{server.server_port}/movie.mp4'
+    import yt_dlp
+    sys.path.insert(0, str(worker.parent))
+    from worker import media_options, selected_format
+    page = 'https://sample.test/view_video.php?viewkey=fixture'
+    assert 'format_sort' not in media_options('https://sample.test/other')
+    def watch_choice(quality, download=False):
+        options = media_options(page)
+        options.update(format=selected_format(dict(quality=quality)),outtmpl=tmp+'/watch.%(ext)s')
+        with yt_dlp.YoutubeDL(options) as ydl:
+            return ydl.process_ie_result(dict(id='fixture', title='Example', extractor='fixture',
+                formats=[dict(url=url, height=180, format_id='direct', ext='mp4'),
+                         dict(url=url.replace('movie.mp4','180.m3u8'),height=180,format_id='playlist',ext='mp4',protocol='m3u8_native'),
+                         dict(url=url.replace('movie.mp4','360.m3u8'),height=360,format_id='hd',ext='mp4',protocol='m3u8_native')]),
+                download=download)['format_id']
+    assert watch_choice('Best') == 'hd'
+    assert watch_choice('stream:playlist') == 'playlist'
+    assert watch_choice('height:180',True) == 'direct'
+    tracks = json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_streams',tmp+'/watch.mp4']))['streams']
+    assert {'video','audio'} <= {s['codec_type'] for s in tracks}
+    print('Watch page quality, explicit HLS choice and direct MP4 with audio passed')
     target = run(kind='Media',id=str(uuid.uuid4()),folder=tmp,quality='MP3',audioKbps=256)['path']
     rate = subprocess.check_output(['ffprobe','-v','error','-of','csv=p=0','-show_entries','stream=bit_rate',target])
     assert int(rate) == 256000, rate

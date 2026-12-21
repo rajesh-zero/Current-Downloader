@@ -37,8 +37,8 @@ console.log("Extension click capture, bypass and handoff passed");
 
 // The floating button passes the selected direct Story when a real HTTP source exists.
 const originalListener = changed;
-function sendStory(host, src, protectedVideo=false, preset="") {
-  const watch = "https://"+host+"/stories/sample/123/";
+function sendStory(host, src, protectedVideo=false, preset="", path="/stories/sample/123/") {
+  const watch = "https://"+host+path;
   const page = new URL(watch);
   const callbacks = {};
   let menu, button;
@@ -82,6 +82,9 @@ assert.equal(sendStory("www.instagram.com","blob:https://www.instagram.com/test"
 assert.equal(sendStory("www.facebook.com",fbClip,true),null);
 assert.equal(sendStory("www.facebook.com","https://video.fbcdn.net.invalid/clip.mp4"),null);
 console.log("Facebook and Instagram Story button sources passed");
+assert.equal(sendStory("sample.test","https://cdn.example.org/master.m3u8?token=temporary",false,"720",
+  "/view_video.php?viewkey=fixture"),null);
+console.log("Watch page and quality preserved without the temporary playlist");
 changed = originalListener;
 const originKey="capture:https://sample.test";
 changed({captureAll:{newValue:true},[originKey]:{newValue:false}},"local");
