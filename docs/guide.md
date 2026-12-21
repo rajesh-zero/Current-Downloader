@@ -33,7 +33,19 @@ For a link that needs a login, choose **Open Facebook / Sign In** or **Open Inst
 
 ## Data and limits
 
-Pasting a URL may contact the provider after a short delay to identify the content, before you choose Download. Disable automatic checks in Settings if desired. The queue is stored in ~/Library/Application Support/Current/queue.sqlite3. Each job is encrypted using a key kept in the Mac login keychain. Keep that key to retain access. On first launch, legacy queue.json is imported and left untouched as a rollback copy. It may still contain private URLs in plain text. Feed preferences, temporary files and exported files are separate from encrypted queue history. Completed records discard the source URL. Partial files use a hidden `.current-<job ID>` directory under the destination. Keep this directory with the job until completion or removal. The app applies macOS quarantine metadata before publishing files. Use a writable destination that supports extended attributes.
+Pasting a URL may contact the provider after a short delay to identify the content, before you choose Download. Disable automatic checks in Settings if desired.
+
+### Download history
+
+In source builds after 0.9.21, **Settings → Download history → Encrypt download history** controls how Current saves the queue in `~/Library/Application Support/Current/queue.sqlite3`. New installations save plain text by default. Anyone who can read that database may see file paths and private download links. Completed records discard the source URL.
+
+Changing the switch asks for Mac authentication. Enabling it encrypts existing and future records using a key in your login Keychain. Disabling it writes the queue in plain text and leaves the key in Keychain for older backups. Current no longer requests that key on startup while encryption is off. Canceling the prompt leaves the setting unchanged.
+
+Existing encrypted queues remain protected and may require Keychain approval to open. Keep the key to retain access. Before downgrading to 0.9.21, enable encryption, then quit Current. That version cannot read plain-text queues.
+
+Current imports legacy `queue.json` into encrypted history and leaves the original file untouched. That copy may still contain private URLs. Encryption does not cover existing backups, feed preferences, temporary files, exports or downloaded files.
+
+Partial files use a hidden `.current-<job ID>` directory under the destination. Keep this directory with the job until completion or removal. The app applies macOS quarantine metadata before publishing files. Use a writable destination that supports extended attributes.
 
 Public trackers, private sites, live streams and individual provider compatibility are not guaranteed. Use media you have permission to download. Current does not handle DRM, import browser credentials, or replace browser-generated downloads such as blob URLs automatically.
 

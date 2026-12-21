@@ -1,3 +1,4 @@
+import LocalAuthentication
 import AVKit
 import SwiftUI
 import UserNotifications
@@ -139,6 +140,43 @@ struct Tray: View {
     }
 }
 
+private struct HistorySettings: View {
+    @ObservedObject var store: QueueStore
+    @LocalState private var message: String?
+
+    var body: some View {
+        Section("Download history") {
+            if let encrypted = store.historyEncrypted {
+                Toggle("Encrypt download history", isOn: Binding(get: { encrypted }, set: change))
+                    .disabled(store.changingProtection)
+                Text(encrypted
+                     ? "The key is stored in your login Keychain. Turning this off saves your queue and private links in plain text."
+                     : "History may contain private links and file paths. Turn on encryption to protect it with your login Keychain.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let message { Text(message).font(.caption).foregroundStyle(.red) }
+            } else {
+                Text("History is unavailable. Reopen Current to try again.")
+            }
+        }
+    }
+
+    private func change(_ enabled: Bool) {
+        message = nil
+        Task { @MainActor in
+            do {
+                try await store.changeHistoryEncryption(enabled) {
+                    let reason = enabled
+                        ? "Encrypt Current’s download history and use your login Keychain."
+                        : "Turn off encryption and save Current’s history, including private links, in plain text."
+                    return try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason:reason)
+                }
+            } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
+                return
+            } catch { message = error.localizedDescription }
+        }
+    }
+}
+
 struct Preferences: View {
     @ObservedObject var store: QueueStore
     @AppStorage("destination") var destination = ""
@@ -215,6 +253,7 @@ struct Preferences: View {
                     Text("MP4").tag("mp4"); Text("MKV").tag("mkv"); Text("Original").tag("original")
                 }
             }
+            HistorySettings(store:store)
             TransferSchedule()
             FolderRules()
             Section("Keyboard shortcuts") {

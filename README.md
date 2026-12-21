@@ -49,7 +49,9 @@ For browser capture, open **Settings → Browser Setup**. Local Safari builds ma
 
 ## Updates and privacy
 
-Quit Current from the menu bar, run `git pull --ff-only` and `./build.sh`, then replace the installed app. Keep your login Keychain entry for Current. It protects your queue, and macOS may request approval after a rebuild.
+Quit Current from the menu bar, run `git pull --ff-only` and `./build.sh`, then replace the installed app. Keep the Current Keychain entry if your history is encrypted. macOS may request approval after a rebuild.
+
+Source builds after 0.9.21 include **Settings → Download history → Encrypt download history**. New queues default to plain text and may include private links. Existing encrypted queues stay encrypted. See the [history and privacy guide](docs/guide.md#download-history).
 
 Automatic link inspection can contact the source before you click Download. You can disable it in Settings. Torrent peers can see your network address. Review [data storage and limits](docs/guide.md#data-and-limits) before sharing logs or exporting your queue.
 

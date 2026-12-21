@@ -199,6 +199,18 @@ struct Update: Decodable {
     private var reconnecting = [String:Task<Void,Never>]()
     private let history: URL
     private var database: TransferHistory?
+    @Published private(set) var historyEncrypted: Bool?
+    @Published private(set) var changingProtection = false
+
+    func changeHistoryEncryption(_ enabled: Bool, authorize: () async throws -> Bool) async throws {
+        guard let database, !changingProtection, enabled != database.encrypted else { return }
+        changingProtection = true
+        defer { changingProtection = false }
+        guard try await authorize() else { return }
+        try database.setEncryption(enabled, jobs:jobs)
+        historyEncrypted = database.encrypted
+    }
+
     @Published var sleepAfterQueue = false
     private var stopping = false
     static func shortcutArguments(_ name:String, file:URL) -> [String]? {
@@ -650,6 +662,7 @@ struct Update: Decodable {
             let db = try TransferHistory(legacy:history)
             jobs = try db.load()
             database = db
+            historyEncrypted = db.encrypted
             if !jobs.isEmpty {
                 for i in jobs.indices where jobs[i].state == "Completed" && jobs[i].outputIdentity == nil {
                     if let file = jobs[i].diskItem { jobs[i].outputIdentity = Job.identity(file) }

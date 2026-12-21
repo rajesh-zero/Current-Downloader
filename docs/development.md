@@ -46,11 +46,11 @@ Run Tests/run.sh after building. Optional Tests/large.py accepts 1, 10 and 50 as
 
 ## Signing and packaging
 
-The default build on a fresh Mac is ad hoc. Set `CURRENT_IDENTITY=-` to explicitly choose that mode. macOS may ask for Keychain approval again when the app changes. The queue depends on its existing key.
+The default build on a fresh Mac is ad hoc. Set `CURRENT_IDENTITY=-` to explicitly choose that mode. macOS may ask for Keychain approval again when the app changes. Only encrypted queues depend on the existing key. SQLite user_version 1 marks encrypted history and 2 marks plain text. Changes rewrite every row and the version in one transaction.
 
 For a Mac already configured with a local signing identity, the file `~/Library/Application Support/Current/local-signing.sha1` selects its uppercase certificate fingerprint. A missing or invalid pinned identity stops the build. Keep all signing material outside the checkout.
 
-The locally signed app uses **CurrentHistory** to encrypt and decrypt history records over private pipes. It checks the parent app's signature before requesting its single Keychain item. The app checks the helper signature, and the helper keeps the key inside its own process. An unchanged signed helper is reused from the Signing folder alongside the pin. Changing its source or certificate, losing the cached executable, or resetting Keychain access may require approval again. If prompted for the first time, check that CurrentHistory is requesting access to the Current history item. Always Allow saves approval for that helper. Do not delete the history key.
+With encryption enabled, the locally signed app uses **CurrentHistory** to encrypt and decrypt history records over private pipes. It checks the parent app's signature before requesting its single Keychain item. The app checks the helper signature, and the helper keeps the key inside its own process. An unchanged signed helper is reused from the Signing folder alongside the pin. Changing its source or certificate, losing the cached executable, or resetting Keychain access may require approval again. If prompted for the first time, check that CurrentHistory is requesting access to the Current history item. Always Allow saves approval for that helper. Do not delete the history key.
 
 Run `bash Tests/local-signing.sh` to check two different local builds against a disposable Keychain item. This test never opens the real download database.
 

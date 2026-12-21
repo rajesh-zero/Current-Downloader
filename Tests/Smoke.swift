@@ -1,3 +1,4 @@
+import SQLite3
 import Foundation
 
 @main struct Smoke {
@@ -20,6 +21,7 @@ import Foundation
         let legacy = tmp.appending(path:"legacy.json")
         let secret = "https://example.org/?signature=private-token"
         var oldJob = Job(url:secret,kind:"File",quality:"Best",folder:tmp.path,name:"test")
+        try await checkHistory(tmp:tmp,oldJob:oldJob,secret:secret)
         oldJob.state = "Active"
         try JSONEncoder().encode([oldJob]).write(to:legacy)
         let migrated = QueueStore(history:legacy,monitor:false)
@@ -299,5 +301,51 @@ import Foundation
         print("Clear All, persistence, direct file detection and explicit browser media mode passed")
         print("List-only removal, folder Trash and replacement guard passed")
         print("Swift queue, scheduling, browser URLs, checksum rejection, media extraction and persistence passed")
+    }
+
+    @MainActor static func checkHistory(tmp:URL,oldJob:Job,secret:String) async throws {
+        let optional = tmp.appending(path:"optional.json")
+        let file = tmp.appending(path:"optional.sqlite3")
+        let plain = QueueStore(history:optional, monitor:false)
+        precondition(plain.historyEncrypted == false)
+        plain.jobs = [oldJob]
+        plain.save()
+        let plainBytes = try Data(contentsOf:file)
+        precondition(plainBytes.range(of:Data("private-token".utf8)) != nil)
+        try await plain.changeHistoryEncryption(true) { false }
+        let cancelled = try Data(contentsOf:file)
+        precondition(cancelled == plainBytes && plain.historyEncrypted == false)
+        try await plain.changeHistoryEncryption(true) { true }
+        let protected = try Data(contentsOf:file)
+        precondition(plain.historyEncrypted == true && protected.range(of:Data("private-token".utf8)) == nil)
+        let locked = QueueStore(history:optional, monitor:false)
+        precondition(locked.historyEncrypted == true && locked.jobs.first?.url == secret)
+        do {
+            try await locked.changeHistoryEncryption(false) { throw CancellationError() }
+            preconditionFailure("Authorization failure ignored")
+        } catch is CancellationError {}
+        precondition(locked.historyEncrypted == true && !locked.changingProtection)
+        // Force a failure after one row has been rewritten and check the whole transaction rolls back.
+        locked.jobs.append(Job(url:secret,kind:"File",quality:"Best",folder:tmp.path,name:"second"))
+        locked.save()
+        var connection: OpaquePointer?
+        precondition(sqlite3_open(file.path,&connection) == SQLITE_OK)
+        let trigger = "CREATE TRIGGER interrupt BEFORE INSERT ON transfers WHEN NEW.position=1 BEGIN SELECT RAISE(ABORT,'test'); END"
+        precondition(sqlite3_exec(connection,trigger,nil,nil,nil) == SQLITE_OK)
+        do {
+            try await locked.changeHistoryEncryption(false) { true }
+            preconditionFailure("Unexpected conversion")
+        } catch TransferHistory.Failure.database {}
+        let reopened = QueueStore(history:optional, monitor:false)
+        precondition(locked.historyEncrypted == true && reopened.historyEncrypted == true && reopened.jobs.count == 2)
+        precondition(sqlite3_exec(connection,"DROP TRIGGER interrupt",nil,nil,nil) == SQLITE_OK)
+        sqlite3_close(connection)
+        try await locked.changeHistoryEncryption(false) { true }
+        let restored = QueueStore(history:optional, monitor:false)
+        precondition(restored.historyEncrypted == false && restored.jobs.first?.url == secret)
+        plain.jobs = []
+        plain.save()
+        precondition(!plain.warning.isEmpty && QueueStore(history:optional,monitor:false).jobs.count == 2)
+        print("Optional history encryption, cancellation, reopening and stale writer checks passed")
     }
 }
