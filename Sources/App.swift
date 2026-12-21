@@ -187,7 +187,7 @@ struct Library: View {
                                                     }
                                                 }
                                             }
-                                        Divider().padding(.leading, 38)
+                                        Divider().padding(.leading, 52).padding(.trailing, 10)
                                     }
                                 }
                             }
@@ -395,27 +395,27 @@ struct TransferRow: View {
     private var fraction: Double { min(1, Double(job.done) / Double(max(job.total, 1))) }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: symbols[job.kind] ?? "doc")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle((colors[job.kind] ?? Color.secondary))
-                .frame(width: 28, height: 28)
-                .background((colors[job.kind] ?? Color.secondary).opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
-            VStack(alignment: .leading, spacing: 3) {
+                .frame(width: 32, height: 32)
+                .background((colors[job.kind] ?? Color.secondary).opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     if job.priority == true { Image(systemName:"chevron.up.2").foregroundStyle(.orange).font(.caption2) }
                     Text(job.name).font(.body.weight(.medium)).lineLimit(1)
                         .truncationMode(.middle).help(job.name)
                     Spacer(minLength: 4)
-                    if let eta = job.remaining { Text(eta + " left").font(.caption).foregroundStyle(.secondary).fixedSize() }
-                    Text(job.state == "Active" && job.kind == "Torrent" ? (job.torrentStatus ?? "Connecting") : job.state).font(.caption).lineLimit(1).help(detail)
+                    if let eta = job.remaining { Text(eta + " left").font(.subheadline).foregroundStyle(.secondary).fixedSize() }
+                    Text(job.state == "Active" && job.kind == "Torrent" ? (job.torrentStatus ?? "Connecting") : job.state).font(.subheadline).lineLimit(1).help(detail)
                         .foregroundStyle(job.state == "Failed" ? Color.red : job.state == "Completed" ? .green : .secondary)
                 }
                 if job.state == "Active" || (job.state == "Paused" && job.total > 0) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         if job.total > 0 {
                             ProgressView(value: fraction).progressViewStyle(.linear)
-                                .controlSize(.mini).frame(minWidth: 40)
+                                .controlSize(.mini).frame(minWidth: 40).layoutPriority(-1)
                             Text(fraction, format: .percent.precision(.fractionLength(0)))
                             Text("\(bytes(job.done)) / \(bytes(job.total))")
                         } else {
@@ -427,25 +427,47 @@ struct TransferRow: View {
                             Text(bytes(job.speed) + "/s").foregroundStyle(.primary)
                         }
                     }
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                     .lineLimit(1).help(detail)
                 } else if !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).help(job.state == "Completed" ? job.path : detail).textSelection(.enabled)
                 }
                 if density == "Detailed" {
-                    Text(job.kind + " · " + job.folder).font(.caption).foregroundStyle(.secondary)
+                    Text(job.kind + " · " + job.folder).font(.subheadline).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
                 }
             }
-            if job.state == "Completed" {
-                Button { store.reveal(job) } label: { Image(systemName:"magnifyingglass") }.help("Show in Finder")
-            } else {
-                let running = job.running
-                Button { store.toggle(job) } label: { Image(systemName: running ? "pause.fill" : job.state == "Failed" ? "arrow.clockwise" : "play.fill") }.help(running ? "Pause" : job.state == "Failed" ? "Retry download" : "Resume")
+            HStack(spacing: 5) {
+                if job.state == "Completed" {
+                    actionButton("magnifyingglass", "Show in Finder") { store.reveal(job) }
+                } else if job.running {
+                    actionButton("pause.fill", "Pause") { store.toggle(job) }
+                } else if job.state == "Failed" {
+                    actionButton("arrow.clockwise", "Retry download") { store.toggle(job) }
+                } else {
+                    actionButton("play.fill", "Resume") { store.toggle(job) }
+                }
+                actionButton("xmark", "Remove from list or move to Trash", action: remove)
+                    .disabled(job.state == "Active")
             }
-            Button(action:remove) { Image(systemName:"xmark") }.disabled(job.state == "Active").help("Remove from list or move to Trash")
-        }.buttonStyle(.borderless).frame(minHeight: 32).padding(.vertical, density == "Compact" ? 6 : 11)
+            .fixedSize()
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .padding(.vertical, density == "Compact" ? 9 : 13)
+    }
+
+    private func actionButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(title)
+        .help(title)
     }
 }
 
