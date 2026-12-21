@@ -5,8 +5,8 @@
 <key>CFBundleExecutable</key><string>CurrentSafari</string>
 <key>CFBundleIdentifier</key><string>local.current.transfers.Safari</string>
 <key>CFBundlePackageType</key><string>XPC!</string>
-<key>CFBundleShortVersionString</key><string>0.9.22</string>
-<key>CFBundleVersion</key><string>922</string>
+<key>CFBundleShortVersionString</key><string>0.9.23</string>
+<key>CFBundleVersion</key><string>923</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSExtension</key><dict>
 <key>NSExtensionPointIdentifier</key><string>com.apple.Safari.web-extension</string>
