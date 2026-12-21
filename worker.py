@@ -871,6 +871,21 @@ def record_stream(job, stage):
     return output, time.strftime('Recording %Y-%m-%d %H-%M-%S.mkv')
 
 
+class HLSLog:
+    """Remember only the status code when yt-dlp replaces it with an empty-file error."""
+    status = None
+
+    def warning(self, message):
+        match = re.search(r'HTTP Error (401|403|404|410)\b', message)
+        if match:
+            self.status = match.group(1)
+
+    error = warning
+
+    def debug(self, message):
+        pass
+
+
 def media(job, stage):
     if job.get('recordSeconds') is not None:
         return record_stream(job, stage)
@@ -919,9 +934,21 @@ def media(job, stage):
     paths = []
     options['post_hooks'] = [paths.append]
     source = social_source(job)
+    hls = urlsplit(source).path.lower().endswith('.m3u8')
+    log = HLSLog()
+    if hls:
+        # Never publish a file with gaps when a signed segment becomes unavailable.
+        options.update(logger=log, skip_unavailable_fragments=False, fragment_retries=2)
     with yt_dlp.YoutubeDL(options) as ydl:
         load_session(ydl, job)
-        ydl.download([source])
+        try:
+            ydl.download([source])
+        except yt_dlp.utils.DownloadError as error:
+            if log.status:
+                raise ValueError(f'The server refused or removed part of this stream (HTTP {log.status}). '
+                                 'Reopen the original page and get a fresh link. '
+                                 'Use Transfer Details to update the link and retry.') from error
+            raise
     if not paths:
         raise ValueError('No downloadable media found')
     file = Path(paths[-1])

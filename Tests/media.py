@@ -18,6 +18,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         requests.append(self.path)
+        if self.path.endswith('.ts?token=expired'):
+            self.send_error(410)
+            return
         super().do_GET()
 
     def log_message(self, *args):
@@ -121,6 +124,23 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(collection['links']) == 2, collection
     assert set(collection['titles']) == set(collection['links'])
     print('Playlist extraction and title matching passed')
+    # A valid signed playlist can point to a segment the CDN no longer serves.
+    url = f'http://127.0.0.1:{server.server_port}/signed.m3u8?token=private-test'
+    playlist = (web / '180.m3u8').read_text()
+    (web / 'signed.m3u8').write_text(playlist.replace('.ts', '.ts?token=expired'))
+    run(action='detect')
+    signed = dict(kind='Media',id=str(uuid.uuid4()),folder=tmp,quality='Best',videoFormat='mp4')
+    failure = subprocess.run([sys.executable, '-I', worker], text=True, capture_output=True,
+                             input=json.dumps(dict(url=url, **signed)), timeout=30)
+    assert failure.returncode != 0, failure.stdout
+    message = json.loads(failure.stdout.splitlines()[-1])['error']
+    assert '410' in message and 'fresh' in message and 'token' not in message, message
+    url = url.replace('private-test','renewed')
+    (web / 'signed.m3u8').write_text(playlist.replace('.ts', '.ts?token=renewed'))
+    restored = run(**signed)['path']
+    assert any(path.endswith('.ts?token=renewed') for path in requests)
+    assert Path(restored).stat().st_size > 0
+    print('Signed HLS failure and refreshed link passed')
     server.shutdown()
     server.server_close()
     print('HLS inspection, exact video height and audio-only download passed')
