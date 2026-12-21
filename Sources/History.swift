@@ -99,8 +99,10 @@ final class TransferHistory {
         return jobs
     }
     func save(_ jobs:[Job]) throws {
-        guard ready, Set(jobs.map(\.id)).count == jobs.count else { throw Failure.invalid }
-        if jobs != snapshot { try commit(jobs) }
+        guard ready else { throw Failure.invalid }
+        guard jobs != snapshot else { return }
+        guard Set(jobs.lazy.map(\.id)).count == jobs.count else { throw Failure.invalid }
+        try commit(jobs)
     }
     private func commit(_ jobs:[Job]) throws {
         try exec("BEGIN IMMEDIATE")

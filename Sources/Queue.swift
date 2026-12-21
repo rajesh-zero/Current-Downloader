@@ -702,25 +702,31 @@ struct Update: Decodable {
         for skipped in items where !accepted.contains(skipped.id) {
             if let grant = skipped.socialGrant { SocialAccess.grants[grant] = nil }
         }
-        for var job in additions {
-            job.connections = UserDefaults.standard.object(forKey:"connectionCount") as? Int ?? 4
-            job.limitKiB = job.limitKiB ?? UserDefaults.standard.integer(forKey:"limitKiB")
-            if let template = UserDefaults.standard.string(forKey:"namingPattern"), !template.isEmpty {
+        let defaults = UserDefaults.standard
+        let connections = defaults.object(forKey:"connectionCount") as? Int ?? 4
+        let limit = defaults.integer(forKey:"limitKiB")
+        let template = defaults.string(forKey:"namingPattern")
+        jobs.append(contentsOf:additions.map { item in
+            var job = item
+            job.connections = connections
+            job.limitKiB = job.limitKiB ?? limit
+            if let template, !template.isEmpty {
                 job.namingPattern = template
             }
             job.addedAt = .now
-            jobs.append(job)
-        }
+            return job
+        })
         pump()
     }
 
     func pump() {
         guard !stopping else { return }
         let now = Date()
-        for i in jobs.indices where ["Scheduled","Queued"].contains(jobs[i].state) {
+        for i in jobs.indices where jobs[i].state == "Scheduled" || jobs[i].state == "Queued" {
             if let date = jobs[i].startAt, date > now {
-                jobs[i].state = "Scheduled"
-                jobs[i].detail = date.formatted(date:.abbreviated, time:.shortened)
+                let detail = date.formatted(date:.abbreviated, time:.shortened)
+                if jobs[i].state != "Scheduled" { jobs[i].state = "Scheduled" }
+                if jobs[i].detail != detail { jobs[i].detail = detail }
             } else if jobs[i].state == "Scheduled" {
                 jobs[i].state = "Queued"
                 jobs[i].detail = ""
@@ -733,26 +739,36 @@ struct Update: Decodable {
             save()
             return
         }
-        let candidates = jobs.indices.filter { jobs[$0].state == "Queued" && active[jobs[$0].id] == nil && reconnecting[jobs[$0].id] == nil }
-        func rank(_ job:Job) -> Int {
-            if job.priority == true { return 0 }
-            return job.lane == "Priority" ? 1 : job.lane == "Background" ? 3 : 2
+        let capacity = policy.lowPower ? 1 : maxConcurrent
+        guard active.count + reconnecting.count < capacity else { save(); return }
+
+        // Preserve FIFO within each rank without sorting or rescanning the
+        // entire queue for every waiting background transfer.
+        var buckets = Array(repeating:[Int](), count:4)
+        var backgroundBusy = false
+        for (i, job) in jobs.enumerated() {
+            if job.state == "Active" && job.lane == "Background" { backgroundBusy = true }
+            guard job.state == "Queued", active[job.id] == nil, reconnecting[job.id] == nil else { continue }
+            let rank = job.priority == true ? 0 : job.lane == "Priority" ? 1 : job.lane == "Background" ? 3 : 2
+            buckets[rank].append(i)
         }
-        for i in candidates.sorted(by: { rank(jobs[$0]) < rank(jobs[$1]) }) {
-            if jobs[i].lane == "Background" && jobs.contains(where:{$0.lane == "Background" && $0.state == "Active"}) { continue }
-            guard active.count + reconnecting.count < (policy.lowPower ? 1 : maxConcurrent) else { break }
-            jobs[i].state = "Active"
-            jobs[i].swarm = nil
-            jobs[i].segmentMap = nil
-            jobs[i].requestsInFlight = nil
-            jobs[i].peerRates = nil
-            jobs[i].uploadSpeed = nil
-            jobs[i].uploaded = nil
-            jobs[i].detail = "Connecting…"
-            jobs[i].done = 0
-            jobs[i].total = 0
-            jobs[i].speed = 0
-            let job = jobs[i]
+        for i in buckets.joined() {
+            guard active.count + reconnecting.count < capacity else { break }
+            var pending = jobs[i]
+            if pending.lane == "Background" && backgroundBusy { continue }
+            pending.state = "Active"
+            pending.swarm = nil
+            pending.segmentMap = nil
+            pending.requestsInFlight = nil
+            pending.peerRates = nil
+            pending.uploadSpeed = nil
+            pending.uploaded = nil
+            pending.detail = "Connecting…"
+            pending.done = 0
+            pending.total = 0
+            pending.speed = 0
+            jobs[i] = pending
+            let job = pending
             if let id = job.socialGrant, job.kind == "Media",
                SocialAccess.grants[id].map({ Date().timeIntervalSince($0.created) > 900 }) ?? true {
                 jobs[i].detail = "Refreshing media link…"
@@ -770,6 +786,7 @@ struct Update: Decodable {
                     start(jobs[index])
                 }
             } else { start(job) }
+            if job.lane == "Background" && jobs[i].state == "Active" { backgroundBusy = true }
         }
         save()
     }
