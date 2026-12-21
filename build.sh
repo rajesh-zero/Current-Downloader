@@ -18,13 +18,15 @@ stage=$(mktemp -d .build/update.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/Current.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources/Browser"
+optimization=-O
+if [[ "${1:-}" == --quick ]]; then optimization=-Onone; fi
 if [[ "$current_sign_mode" == local ]]; then
   source Tools/history-helper.sh
-  swiftc -swift-version 5 -parse-as-library -D CURRENT_LOCAL "$stage/SigningConfig.swift" Sources/*.swift -o "$app/MacOS/Current"
+  swiftc "$optimization" -swift-version 5 -parse-as-library -D CURRENT_LOCAL "$stage/SigningConfig.swift" Sources/*.swift -o "$app/MacOS/Current"
 else
-  swiftc -swift-version 5 -parse-as-library Sources/*.swift -o "$app/MacOS/Current"
+  swiftc "$optimization" -swift-version 5 -parse-as-library Sources/*.swift -o "$app/MacOS/Current"
 fi
-swiftc Tools/NativeHTTP.swift -o "$app/MacOS/CurrentHTTP"
+swiftc "$optimization" Tools/NativeHTTP.swift -o "$app/MacOS/CurrentHTTP"
 sign_current "$app/MacOS/CurrentHTTP"
 cp worker.py "$app/Resources/"
 cp Info.plist "$app/"
