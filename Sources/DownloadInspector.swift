@@ -1,6 +1,61 @@
 import SwiftUI
 import QuickLookThumbnailing
 
+struct CopyDownloadLink: View {
+    let link: String
+    func copy(to board: NSPasteboard) {
+        // Mark our own copies so clipboard monitoring won't reopen New Download.
+        let item = NSPasteboardItem()
+        item.setString(link,forType:.string)
+        item.setString("local.current.transfers",forType:NSPasteboard.PasteboardType("org.nspasteboard.source"))
+        board.clearContents()
+        board.writeObjects([item])
+    }
+
+    var body: some View {
+        Button { copy(to:.general) } label: {
+            Label("Copy Download Link",systemImage:"doc.on.doc")
+        }
+    }
+}
+
+struct DownloadLinkRow: View {
+    let link: String
+    @LocalState private var expanded = false
+
+    private var summary: String {
+        if link.lowercased().hasPrefix("magnet:") { return "Magnet link" }
+        if link.hasPrefix("/") { return link }
+        guard var parts = URLComponents(string:link) else { return "Show full link" }
+        parts.user = nil
+        parts.password = nil
+        parts.query = nil
+        parts.fragment = nil
+        return (parts.string ?? "Show full link") + (link.contains("?") ? "?…" : "")
+    }
+
+    var body: some View {
+        HStack(spacing:6) {
+            Text("Download link").foregroundStyle(.secondary).fixedSize()
+            Button { expanded = true } label: {
+                Text(verbatim:summary).lineLimit(1).truncationMode(.middle)
+            }
+            .buttonStyle(.link).help("Show full download link")
+            .popover(isPresented:$expanded) {
+                VStack(alignment:.leading,spacing:10) {
+                    Text("Download link").font(.headline)
+                    ScrollView {
+                        Text(verbatim:link).textSelection(.enabled).fixedSize(horizontal:false, vertical:true)
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                    }.frame(maxHeight:160)
+                    CopyDownloadLink(link:link)
+                }.frame(width:380).padding()
+            }
+            CopyDownloadLink(link:link).labelStyle(.iconOnly).buttonStyle(.plain).help("Copy Download Link")
+        }.contextMenu { CopyDownloadLink(link:link) }
+    }
+}
+
 struct DownloadInspector: View {
     enum Tab: String, CaseIterable {
         case general = "General", details = "Details", progress = "Progress", connections = "Connections"
@@ -58,14 +113,16 @@ struct DownloadInspector: View {
         job.total > 0 ? "\(bytes(job.done)) / \(bytes(job.total))" : bytes(job.done)
     }
     private var localSource: URL? {
-        if job.url.hasPrefix("/") { return URL(filePath:job.url) }
-        guard let url = URL(string:job.url), url.isFileURL else { return nil }
+        guard let link = job.downloadLink else { return nil }
+        if link.hasPrefix("/") { return URL(filePath:link) }
+        guard let url = URL(string:link), url.isFileURL else { return nil }
         return url
     }
     private var source: String {
         if let localSource { return localSource.path }
-        if job.url.lowercased().hasPrefix("magnet:") { return "Magnet link" }
-        return URL(string:job.url)?.host ?? "—"
+        guard let link = job.downloadLink else { return "—" }
+        if link.lowercased().hasPrefix("magnet:") { return "Magnet link" }
+        return URL(string:link)?.host ?? "—"
     }
 
     var body: some View {
@@ -155,14 +212,15 @@ struct DownloadInspector: View {
                     else { stat("Remaining",job.remaining ?? "—") }
                     stat("Priority",priority)
                 }
-                if !job.url.isEmpty {
+                if let localSource {
                     HStack {
                         Text("Source").foregroundStyle(.secondary)
-                        if let localSource {
-                            Button(source) { NSWorkspace.shared.activateFileViewerSelecting([localSource]) }
-                                .buttonStyle(.link)
-                        } else { Text(source) }
+                        Button(source) { NSWorkspace.shared.activateFileViewerSelecting([localSource]) }
+                            .buttonStyle(.link)
+                        if let link = job.downloadLink { CopyDownloadLink(link:link).labelStyle(.iconOnly) }
                     }.lineLimit(1).truncationMode(.middle).help(source)
+                } else if let link = job.downloadLink {
+                    DownloadLinkRow(link:link)
                 }
             }
         }
@@ -174,6 +232,7 @@ struct DownloadInspector: View {
             Spacer()
             Button("Transfer Details…",action:more).controlSize(.small)
         }
+        if let link = job.downloadLink { DownloadLinkRow(link:link) }
         LabeledContent("Location",value:job.path.isEmpty ? job.folder : job.path)
         LabeledContent("Type",value:job.kind)
         LabeledContent("Queue",value:job.lane)

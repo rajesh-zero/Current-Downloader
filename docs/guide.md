@@ -37,7 +37,7 @@ Pasting a URL may contact the provider after a short delay to identify the conte
 
 ### Download history
 
-In Current 0.9.22, **Settings → Download history → Encrypt download history** controls how Current saves the queue in `~/Library/Application Support/Current/queue.sqlite3`. On first launch, choose **Encrypt History** to authenticate or **Continue Without Encryption** to skip Keychain access and save plain text. Anyone who can read that database may see file paths and private download links. Completed records discard the source URL.
+In Current 0.9.22, **Settings → Download history → Encrypt download history** controls how Current saves the queue in `~/Library/Application Support/Current/queue.sqlite3`. On first launch, choose **Encrypt History** to authenticate or **Continue Without Encryption** to skip Keychain access and save plain text. Anyone who can read that database may see file paths and private download links. Current now retains the original download link with completed items until you remove them from history. Older entries that already discarded the link cannot recover it. Select an item and click **Download link** in General or Details to reveal the full URL. Right-click a row and choose **Copy Download Link** to copy it, including any temporary access tokens. Treat signed links as private.
 
 Changing the switch asks for Mac authentication. Enabling it encrypts existing and future records using a key in your login Keychain. Disabling it writes the queue in plain text and leaves the key in Keychain for older backups. Current no longer requests that key on startup while encryption is off. Canceling the prompt leaves the setting unchanged.
 
@@ -61,6 +61,8 @@ Public trackers, private sites, live streams and individual provider compatibili
 Reload the extension and open tabs after updating. Use the arrow beside the download icon to request a maximum resolution or audio format. The extension popup remembers the preference and button visibility for each site. Exact available streams appear in Current after inspection. Click Review in the popup to send matching file links to Batch Download (up to 100 within the handoff size limit). Eligible buttons with a data-download-url attribute are also recognized. Custom URL handoffs always require a user decision before a download starts.
 
 ## Media
+
+A playlist can list available resolutions even when the server refuses its video segments. For an unavailable HLS segment, reopen the original page to obtain a fresh playlist URL. Right-click the failed item, open **Transfer Details**, paste the new URL and choose **Update Link and Retry**. The scheme, server, port and path must match. If the path changed, start a new download. A server may also restrict playback to a particular session or network.
 
 Select Apple compatible for H.264/AAC or Compact for up to 720p. Encoding uses VideoToolbox with software fallback. MP4 trim times in Transfer options are in seconds. Current downloads the full source before trimming. Select multiple subtitles for MP4 or MKV. Use the menu beside a thumbnail to save a PNG. Estimated sizes refer to the source. Cover art and metadata are optional for supported audio formats.
 

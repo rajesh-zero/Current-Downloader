@@ -9,6 +9,13 @@ import SwiftUI
         store.jobs = ["Active","Completed","Failed","Paused"].map {
             Job(url:"",kind:"File",quality:"Best",folder:temp.path,name:"Example.mp4",state:$0,done:10,total:20)
         }
+        let signedLink = "https://example.org/master.m3u8?hash=a+b%3D&validto=123"
+        let pasteboard = NSPasteboard.withUniqueName()
+        CopyDownloadLink(link:signedLink).copy(to:pasteboard)
+        precondition(pasteboard.string(forType:.string) == signedLink)
+        precondition(pasteboard.types?.contains(where: { $0.rawValue == "org.nspasteboard.source" }) == true)
+        pasteboard.releaseGlobally()
+        print("Copy Download Link preserved the signed query on an isolated pasteboard")
         let sample = store.jobs
         for order in ["Newest","Oldest","Queue order","Name","Size","Speed","Status"] {
             let result = LibrarySnapshot(sample, filter:"All Downloads", lane:"All queues", search:"", sort:order)

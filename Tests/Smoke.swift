@@ -203,6 +203,15 @@ import Foundation
             store.quit()
             fatalError("Transfer failed: \(result.detail)")
         }
+        precondition(result.downloadLink == job.url && result.url.isEmpty)
+        precondition(QueueStore(history:history, monitor:false).jobs.first?.downloadLink == job.url)
+        let stream = "https://example.org/video.mp4/master.m3u8?sig=a+b%3D&token=1"
+        let failed = Job(url:stream,kind:"Media",quality:"Best",folder:tmp.path,name:"stream",state:"Failed")
+        precondition(failed.downloadLink == stream)
+        precondition(store.validReplacement(failed, stream + "2"))
+        precondition(!store.validReplacement(failed, stream.replacingOccurrences(of:"example.org",with:"other.org")))
+        precondition(!store.validReplacement(failed, stream.replacingOccurrences(of:"video.mp4",with:"other.mp4")))
+        print("Completed source persistence and HLS link replacement passed")
         let source = "https://example.org/test?q=a+b&sig=123%23"
         let encoded = source.addingPercentEncoding(withAllowedCharacters:.alphanumerics)!
         let routed = QueueStore.incoming(URL(string:"currentdl://add?url=" + encoded)!)

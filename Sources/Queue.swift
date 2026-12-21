@@ -89,6 +89,17 @@ struct Job: Codable, Identifiable, Equatable {
     var audioStream:String?
     var audioKbps:Int?
     var audioArtwork:Bool?
+    // Keep finished links separate from active queue matching and clipboard detection.
+    var completedSource: String?
+    var downloadLink: String? {
+        let link = completedSource ?? url
+        return link.isEmpty ? nil : link
+    }
+    var canRefreshLink: Bool {
+        guard ["Paused","Failed"].contains(state) else { return false }
+        return kind == "File" || (kind == "Media" && URL(string:url)?.pathExtension.lowercased() == "m3u8" && recordSeconds == nil)
+    }
+
 
     static func cleanName(_ input: String) -> String {
         let excluded = CharacterSet.controlCharacters.union(CharacterSet(charactersIn:"/:\\\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}"))
@@ -491,9 +502,9 @@ struct Update: Decodable {
     }
 
     func validReplacement(_ job: Job, _ text:String) -> Bool {
-        guard job.kind == "File", ["Paused","Failed"].contains(job.state),
+        guard job.canRefreshLink,
               let old = URLComponents(string:job.url), let new = URLComponents(string:text),
-              new.user == nil, new.password == nil, new.host != nil else { return false }
+              ["https","http"].contains(new.scheme), new.user == nil, new.password == nil, new.host != nil else { return false }
         return old.scheme == new.scheme && old.host == new.host && old.port == new.port
             && old.percentEncodedPath == new.percentEncodedPath && text != job.url
     }
@@ -988,6 +999,7 @@ struct Update: Decodable {
             j.speed = 0
             j.detail = ""
             if let grant = j.socialGrant { SocialAccess.grants[grant] = nil; j.socialGrant = nil }
+            if !j.url.isEmpty { j.completedSource = j.url }
             j.url = ""
             j.extraTrackers = nil
             j.mirrors = nil

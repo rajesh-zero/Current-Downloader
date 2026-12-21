@@ -177,12 +177,7 @@ struct Library: View {
                                                 if job.state == "Queued" || job.state == "Paused" || job.state == "Scheduled" {
                                                     Button(job.priority == true ? "Normal Priority" : "High Priority") { store.prioritize(job) }
                                                 }
-                                                if !job.url.isEmpty {
-                                                    Button("Copy Source") {
-                                                        NSPasteboard.general.clearContents()
-                                                        NSPasteboard.general.setString(job.url,forType:.string)
-                                                    }
-                                                }
+                                                if let link = job.downloadLink { CopyDownloadLink(link:link) }
                                                 Button("Show Folder") { NSWorkspace.shared.open(URL(filePath:job.folder)) }
                                                 if job.state != "Active" {
                                                     Divider()
@@ -1033,6 +1028,7 @@ private struct DownloadColumns: View {
         .contextMenu(forSelectionType:String.self) { ids in
             if let item = rows.first(where: { ids.contains($0.id) }), ids.count == 1 {
                 Button("Details…") { inspect(item) }
+                if let link = item.downloadLink { CopyDownloadLink(link:link) }
                 if item.state == "Completed" { Button("Show in Finder") { store.reveal(item) } }
                 else { Button(item.running ? "Pause" : "Resume") { store.toggle(item) } }
                 Button("Remove…") { remove(item) }.disabled(item.state == "Active")
