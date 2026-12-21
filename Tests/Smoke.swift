@@ -157,6 +157,26 @@ import Foundation
         print("Automatic browser inspection and temporary Story source passed")
         let page = CommandLine.arguments[1]
         let file = URL(string: page)!.deletingLastPathComponent().appendingPathComponent("binary").absoluteString
+        // Verify ordering synchronously before the local workers can report back.
+        let laneFolder = tmp.appending(path:"lane-tests")
+        try FileManager.default.createDirectory(at:laneFolder, withIntermediateDirectories:true)
+        let lanes = QueueStore(history:tmp.appending(path:"lanes.json"),monitor:false)
+        let oldLimit = lanes.maxConcurrent
+        lanes.maxConcurrent = 3
+        let waiting = ["Main","Background","Background","Priority","Main","Main"].enumerated().map { i,lane in
+            Job(url:file+"?job=\(i)", kind:"File", quality:"Best", folder:laneFolder.path,
+                name:"fixture", queueName:lane, priority:i == 5)
+        }
+        lanes.addBatch(waiting)
+        precondition(lanes.jobs.map(\.state) == ["Active","Queued","Queued","Active","Queued","Active"])
+        for _ in 0..<150 where lanes.jobs.contains(where: { $0.running }) {
+            precondition(lanes.jobs.filter { $0.lane == "Background" && $0.state == "Active" }.count <= 1)
+            try await Task.sleep(for:.milliseconds(100))
+        }
+        lanes.maxConcurrent = oldLimit
+        lanes.quit()
+        precondition(lanes.jobs.allSatisfy { $0.state == "Completed" })
+        print("Queue ranks, FIFO and background concurrency passed")
         inspector.inspect(page, automatic: true, debounce: true)
         inspector.inspect(file, automatic: true)
         for _ in 0..<150 where inspector.loading { try await Task.sleep(for: .milliseconds(100)) }
