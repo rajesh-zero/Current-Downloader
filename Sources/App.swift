@@ -90,7 +90,7 @@ struct Library: View {
     @LocalState private var anchor: String?
     @LocalState private var quickLook: URL?
     @FocusState private var libraryFocus: Bool
-    private func selectRow(_ id:String) {
+    private func selectRow(_ id:String, in visible:[Job]) {
         libraryFocus = true
         let flags = NSEvent.modifierFlags
         if flags.contains(.shift), let anchor,
@@ -104,7 +104,7 @@ struct Library: View {
             anchor = marked.contains(id) ? id : nil
         }
     }
-    private var downloadList: some View {
+    private func downloadList(_ visible:[Job]) -> some View {
         Group {
             if visible.isEmpty {
                 VStack(spacing: 12) {
@@ -135,7 +135,7 @@ struct Library: View {
                                                 if job.state == "Completed" { store.reveal(job) }
                                                 else { inspecting = job }
                                             }
-                                            .onTapGesture { selectRow(job.id) }
+                                            .onTapGesture { selectRow(job.id, in:visible) }
                                             .modifier(FileDrag(job:job))
                                             .modifier(QueueDrag(store:store,job:job,enabled:sort == "Queue order"))
                                             .background(marked.contains(job.id) ? Color.accentColor.opacity(0.13) : Color.clear, in:RoundedRectangle(cornerRadius:6))
@@ -214,8 +214,8 @@ struct Library: View {
         .frame(maxWidth:.infinity,maxHeight:.infinity)
     }
 
-    @ViewBuilder private func selectionBar(size:CGSize) -> some View {
-        let ids = marked.intersection(visible.map(\.id))
+    @ViewBuilder private func selectionBar(_ visible:[Job], size:CGSize) -> some View {
+        let ids = marked.isEmpty ? marked : marked.intersection(visible.lazy.map(\.id))
         if ids.count == 1, let job = visible.first(where: { ids.contains($0.id) }) {
             DownloadInspector(job:job, samples:store.transferRates[job.id] ?? [],
                               reveal:{ store.reveal(job) }, more:{ inspecting = job },
@@ -255,33 +255,20 @@ struct Library: View {
         guard dialog == nil, inspecting == nil, !store.batchRequested, !store.mediaRequests.isEmpty else { return }
         dialog = AddRequest(source:store.mediaRequests.removeFirst())
     }
-    var visible: [Job] {
-        let rows = store.jobs.reversed().filter { (queueFilter == "All queues" || $0.lane == queueFilter) && matches($0, filter ?? "All Downloads") &&
-            (search.isEmpty || [$0.name,$0.folder,$0.kind,$0.state].contains(where: { $0.localizedCaseInsensitiveContains(search) })) }
-        switch sort {
-        case "Name": return rows.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        case "Size": return rows.sorted { max($0.done,$0.total) > max($1.done,$1.total) }
-        case "Speed": return rows.sorted { $0.speed > $1.speed }
-        case "Status": return rows.sorted { $0.state < $1.state }
-        case "Oldest", "Queue order": return Array(rows.reversed())
-        default: return rows
-        }
-    }
-    func matches(_ j: Job, _ key: String) -> Bool {
-        key == "All Downloads" || key == j.state || key == j.kind
-    }
-    func links(_ items: [String]) -> some View {
+    func links(_ items: [String], counts:[String:Int]) -> some View {
         ForEach(items, id: \.self) { key in
             Label(key, systemImage: symbols[key]!)
-                .badge(store.jobs.filter{ matches($0,key) }.count)
+                .badge(counts[key] ?? 0)
                 .tag(key)
         }
     }
     var body: some View {
+        let snapshot = LibrarySnapshot(store.jobs, filter:filter ?? "All Downloads", lane:queueFilter, search:search, sort:sort)
+        let visible = snapshot.rows
         NavigationSplitView {
             List(selection: $filter) {
-                Section("Library") { links(["All Downloads","Active","Queued","Scheduled","Paused","Completed","Failed"]) }
-                Section("Sources") { links(types) }
+                Section("Library") { links(["All Downloads","Active","Queued","Scheduled","Paused","Completed","Failed"], counts:snapshot.counts) }
+                Section("Sources") { links(types, counts:snapshot.counts) }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 206)
             .safeAreaInset(edge: .bottom) {
@@ -297,8 +284,8 @@ struct Library: View {
         } detail: {
             GeometryReader { area in
                 VStack(spacing:0) {
-                    downloadList
-                    selectionBar(size:area.size)
+                    downloadList(visible)
+                    selectionBar(visible, size:area.size)
                 }
             }
             .onChange(of:queueFilter) { _,_ in marked.removeAll(); anchor = nil }
@@ -314,7 +301,7 @@ struct Library: View {
             .navigationTitle(filter ?? "All Downloads")
             .searchable(text:$search, prompt: "Search downloads")
             .toolbar {
-                if store.jobs.contains(where: { $0.state == "Completed" }) {
+                if snapshot.counts["Completed"] != nil {
                     Button("Clear All") { store.clearCompleted() }
                         .help("Remove all completed downloads from the list and keep the files on disk")
                 }
@@ -388,7 +375,7 @@ struct Library: View {
 
 struct TransferRow: View {
     let job: Job
-    @ObservedObject var store: QueueStore
+    let store: QueueStore
     let remove: () -> Void
     @AppStorage("rowDensity") private var density = "Compact"
     private var detail: String {
@@ -1011,7 +998,7 @@ private struct FileDrag: ViewModifier {
 private struct DownloadColumns: View {
     let rows: [Job]
     @Binding var selection:Set<String>
-    @ObservedObject var store:QueueStore
+    let store:QueueStore
     let inspect:(Job)->Void
     let remove:(Job)->Void
     @LocalState private var order = [KeyPathComparator(\Job.name)]
@@ -1045,7 +1032,7 @@ private struct DownloadColumns: View {
 }
 
 private struct QueueDrag: ViewModifier {
-    @ObservedObject var store:QueueStore
+    let store:QueueStore
     let job:Job
     let enabled:Bool
     @ViewBuilder func body(content:Content) -> some View {

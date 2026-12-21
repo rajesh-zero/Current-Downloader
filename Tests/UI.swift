@@ -9,6 +9,18 @@ import SwiftUI
         store.jobs = ["Active","Completed","Failed","Paused"].map {
             Job(url:"",kind:"File",quality:"Best",folder:temp.path,name:"Example.mp4",state:$0,done:10,total:20)
         }
+        let sample = store.jobs
+        for order in ["Newest","Oldest","Queue order","Name","Size","Speed","Status"] {
+            let result = LibrarySnapshot(sample, filter:"All Downloads", lane:"All queues", search:"", sort:order)
+            var expected = Array(sample.reversed())
+            if order == "Oldest" || order == "Queue order" { expected = sample }
+            if order == "Status" { expected.sort { $0.state < $1.state } }
+            precondition(result.rows == expected)
+            precondition(result.counts["File"] == 4 && result.counts["Completed"] == 1)
+        }
+        let filtered = LibrarySnapshot(sample, filter:"File", lane:"Main", search:"FAIL", sort:"Newest")
+        precondition(filtered.rows == [sample[2]] && filtered.counts["All Downloads"] == 4)
+        precondition(LibrarySnapshot(sample, filter:"Active", lane:"Background", search:"", sort:"Size").rows.isEmpty)
         let library = NSHostingView(rootView:Library(store:store).frame(width:960,height:620))
         library.layoutSubtreeIfNeeded()
         precondition(library.fittingSize.width == 960)

@@ -279,7 +279,7 @@ struct Update: Decodable {
     @Published var maxConcurrent = max(1, min(12, UserDefaults.standard.object(forKey:"parallel") as? Int ?? 3)) {
         didSet { UserDefaults.standard.set(maxConcurrent, forKey:"parallel"); pump() }
     }
-    var speed: Int { jobs.filter { $0.state == "Active" }.reduce(0) { $0 + $1.speed } }
+    var speed: Int { jobs.lazy.filter { $0.state == "Active" }.reduce(0) { $0 + $1.speed } }
     var activeCount: Int { jobs.filter { $0.state == "Active" }.count }
     static var destination: String {
         let saved = UserDefaults.standard.string(forKey:"destination") ?? ""

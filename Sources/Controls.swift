@@ -97,17 +97,18 @@ struct TrayTransfer: View {
 struct Tray: View {
     @ObservedObject var store: QueueStore
     @Environment(\.openWindow) private var openWindow
-    private var displayed: [Job] {
-        store.jobs.filter { $0.state == "Active" } + store.jobs.filter { $0.state == "Paused" }
-    }
-    private var counts: String {
-        ["Active","Queued","Paused","Scheduled","Failed"].compactMap { state -> String? in
-            let n = store.jobs.filter { $0.state == state }.count
-            return n == 0 ? nil : "\(n) \(state.lowercased())"
-        }.joined(separator:"  ·  ")
-    }
     var body: some View {
-        VStack(alignment:.leading,spacing:10) {
+        var active = [Job](), paused = [Job](), totals = [String:Int]()
+        for job in store.jobs {
+            totals[job.state,default:0] += 1
+            if job.state == "Active" { active.append(job) }
+            if job.state == "Paused" { paused.append(job) }
+        }
+        let displayed = active + paused
+        let counts = ["Active","Queued","Paused","Scheduled","Failed"].compactMap { state in
+            totals[state].map { "\($0) \(state.lowercased())" }
+        }.joined(separator:"  ·  ")
+        return VStack(alignment:.leading,spacing:10) {
             HStack {
                 Text("Current").font(.headline)
                 Spacer()
