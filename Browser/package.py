@@ -34,6 +34,9 @@ dest = base / 'Firefox'
 shutil.copytree(base / 'Extension', dest, dirs_exist_ok=True)
 manifest = dest / 'manifest.json'
 m = json.loads(manifest.read_text())
+# Firefox shipped the signed-link capture fix ahead of the next app release.
+if m['version'] == '0.9.23':
+    m['version'] = '0.9.24'
 m['background'] = {'scripts':['background.js']}
 m['browser_specific_settings'] = {'gecko':{'id':'current@local.transfers', 'data_collection_permissions':{'required':['none']}}}
 manifest.write_text(json.dumps(m, indent=2))
