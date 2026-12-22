@@ -137,17 +137,20 @@
   const overlayKey = "overlay:" + location.origin;
   const keys = [key, qualityKey, overlayKey, "captureAll", "captureTypes"];
   const settings = {};
+  const firefox = location.protocol !== "file:" && chrome.runtime?.getURL?.("").startsWith("moz-extension:");
+  let loaded = false;
   const groups = {
     packages: /\.(?:zip|dmg|pkg|iso|7z|gz|rar|tar|exe|xz|bz2|zst|deb|rpm|apk|bin|torrent)$/i,
     media: /\.(?:mp4|mkv|webm|mov|m4v|avi|wmv|flv|mpg|mpeg|3gp|mp3|wav|flac|ogg|m4a|opus|aac|aiff|alac|wma|m4b)$/i,
     documents: /\.(?:pdf|epub|docx?|xlsx?|pptx?|csv|rtf|srt|vtt)$/i,
     images: /\.(?:jpe?g|png|gif|webp|avif|heic|tiff?)$/i
   };
-  const enabled = () => (settings[key] ?? settings.captureAll) === true;
+  const enabled = () => (settings[key] ?? settings.captureAll ?? (loaded && firefox)) === true;
   const wants = type => settings.captureTypes?.[type] ?? ["packages","media","attachments"].includes(type);
   const changed = new Set();
   Promise.resolve(chrome.storage.local.get(keys)).then(values => {
     for (const k of keys) if (!changed.has(k)) settings[k] = values?.[k];
+    loaded = true;
   }).catch(() => {});
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
@@ -171,7 +174,19 @@
     if (!["http:", "https:", "magnet:"].includes(url.protocol) || url.username || url.password) return;
     let name = url.pathname;
     try { name = decodeURIComponent(name); } catch {}
-    const attachment = /^attachment\b/i.test(url.searchParams.get("response-content-disposition") || "");
+    // Signed object URLs often have an opaque path. Only inspect a copy of
+    // the disposition, leaving the original URL and signature untouched.
+    const disposition = url.searchParams.get("response-content-disposition") || "";
+    const attachment = /^attachment\b/i.test(disposition);
+    if (attachment) {
+      const encoded = disposition.match(/;\s*filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i);
+      const plain = disposition.match(/;\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i);
+      let filename = plain?.[1] || plain?.[2]?.trim();
+      if (encoded) {
+        try { filename = decodeURIComponent(encoded[1].trim()); } catch {}
+      }
+      if (filename) name = filename;
+    }
     const type = url.protocol === "magnet:" ? "packages" :
       Object.keys(groups).find(k => groups[k].test(name)) ||
       ((link?.hasAttribute("download") || !!trigger || attachment) ? "attachments" : null);

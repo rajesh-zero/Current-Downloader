@@ -120,3 +120,28 @@ assert(!click("", {composedPath:()=>[trigger],shiftKey:true}));
 trigger.dataset.downloadUrl = "javascript:alert(1)";
 assert(!click("", {composedPath:()=>[trigger]}));
 console.log("Scripted download button and bypass passed");
+
+// Exercise the generated Firefox scripts, including the promise-based storage API.
+(async () => {
+  const signed = "https://cdn.test/opaque?response-content-disposition=attachment%3B%20filename%3D%22sample.mkv%22&sig=a%2Bb%3D";
+  const browser = {
+    runtime:{getURL:()=> "moz-extension://sample/"},
+    storage:{local:{get:async()=>({captureTypes:{media:true,attachments:false}})},
+      onChanged:{addListener:f=>changed=f}}
+  };
+  const code = scripts.map(file=>fs.readFileSync("Browser/Firefox/"+file,"utf8")).join("\n");
+  vm.runInNewContext(code,{document,location,window:{addEventListener(){}},browser,HTMLAnchorElement:Link,URL});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(click(signed));
+  assert.equal(new URL(location.href).searchParams.get("url"),signed);
+  assert(click("https://cdn.test/opaque?response-content-disposition="+encodeURIComponent("attachment; filename*=UTF-8''sample%20file.mkv")));
+  assert(!click(signed,{shiftKey:true}));
+  changed({captureTypes:{newValue:{media:false,attachments:true}}},"local");
+  assert(!click(signed));
+  assert(click("https://cdn.test/id?response-content-disposition=attachment"));
+  changed({captureAll:{newValue:false}},"local");
+  assert(!click(url));
+  changed({[originKey]:{newValue:true},captureTypes:{newValue:{media:true}}},"local");
+  assert(click(signed));
+  console.log("Firefox default capture, signed filenames, filters and opt-outs passed");
+})();

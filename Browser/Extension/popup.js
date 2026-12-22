@@ -20,7 +20,7 @@ function route(a, url, title) {
   show.checked = settings[overlay] !== false;
   quality.onchange = () => chrome.storage.local.set({[preset]:quality.value});
   show.onchange = () => chrome.storage.local.set({[overlay]:show.checked});
-  all.checked = settings.captureAll === true;
+  all.checked = settings.captureAll ?? chrome.runtime.getURL("").startsWith("moz-extension:");
   all.onchange = () => chrome.storage.local.set({captureAll:all.checked});
   box.value = settings[key] === undefined ? "default" : settings[key] ? "yes" : "no";
   box.onchange = () => box.value === "default" ? chrome.storage.local.remove(key)

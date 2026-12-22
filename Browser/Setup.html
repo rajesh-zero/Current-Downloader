@@ -11,6 +11,12 @@
 <h2>Chrome, Brave, Edge and Arc</h2>
 <p>Open the browser’s extensions page, enable developer mode, choose Load unpacked and select the <b>Extension</b> folder beside this guide.</p>
 <h2>Firefox</h2>
-<p>At <code>about:debugging#/runtime/this-firefox</code> choose Load Temporary Add-on and select <b>Firefox/manifest.json</b> beside this guide. Temporary add-ons unload on restart.</p>
+<p><b>Install Add-on From File</b> expects a packaged add-on. For the unpacked extension included with Current, use <b>Load Temporary Add-on</b>.</p>
+<ol>
+<li>Paste <code>about:debugging#/runtime/this-firefox</code> into Firefox’s address bar and press Return.</li>
+<li>Click <b>Load Temporary Add-on…</b> and select <b>manifest.json</b> inside the <b>Firefox</b> folder beside this guide. If Current is in Applications, press ⇧⌘G in the file picker and enter <code style="overflow-wrap:anywhere">/Applications/Current.app/Contents/Resources/Browser/Firefox/</code>.</li>
+<li>Check that <b>Send to Current</b> appears under Temporary Extensions, then reload the page with your video.</li>
+</ol>
+<p>Repeat after restarting Firefox. A permanent installation in standard Firefox requires a Mozilla-signed add-on.</p>
 <h2>Using the extension</h2>
 <p>Hover over a video, right-click a link or open the toolbar popup to search links. In the toolbar popup, enable capture for all sites or choose Always capture for this site. Never capture overrides the global switch. Choose file categories, including apps, archives and magnet links, media, documents, images or other marked downloads. Hold Shift to bypass it. Capture is off by default and applies to normal link clicks, not downloads created by scripts. The extension needs website access to place its video button. It sends the selected URL and tab title to Current. For Facebook and Instagram Stories it can also send the direct clip link. Current automatically inspects supported links using its own temporary sign-in. Reload your tabs after updating the extension. Edit the name or choose Original Name before downloading. It doesn’t copy browser cookies. If a direct media link expires or needs sign-in, try sending the page itself.</p>
