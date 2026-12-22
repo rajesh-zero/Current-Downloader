@@ -16,7 +16,7 @@ from version import check
 def download(url, dest, digest=None):
     if not url.startswith("https://"):
         raise ValueError(url)
-    subprocess.run(["curl", "--proto", "=https", "-fsSL", "--retry", "3", "--max-time", "180",
+    subprocess.run(["curl", "--proto", "=https", "-fsSL", "--retry", "3", "--connect-timeout", "20", "--max-time", "600",
                     url, "-o", dest], check=True)
     if digest and hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
         raise ValueError(f"Checksum mismatch for {dest.name}")
