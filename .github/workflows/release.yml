@@ -1,0 +1,113 @@
+name: Release Current
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    branches: [main]
+    # GitHub ignores path filters on tag pushes. Changes to packaging on main
+    # exercise the full build without creating a release.
+    paths:
+      - .github/workflows/release.yml
+      - Tools/dependency_sources.py
+      - Tools/version.py
+      - Tools/dmg.sh
+      - build.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    env:
+      CURRENT_IDENTITY: '-'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check target and versions
+        run: |
+          test "$(uname -m)" = arm64
+          tag="v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          python3 Tools/version.py check "$tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Install build dependencies
+        run: |
+          brew install uv node ffmpeg
+          echo "$(brew --prefix node)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix ffmpeg)/bin" >> "$GITHUB_PATH"
+      - name: Build and test
+        run: |
+          ./build.sh
+          codesign --verify --deep --strict Current.app
+          codesign -dv Current.app 2>&1 | grep 'Signature=adhoc'
+          Tests/run.sh
+      - name: Package and verify
+        run: |
+          .venv/bin/python Tools/dependency_sources.py "$TAG"
+          Tools/dmg.sh
+          mkdir release
+          mv "Current-${TAG#v}-arm64.dmg" "Current-${TAG#v}-dependency-sources.zip" release/
+          cd release
+          unzip -tq *.zip
+          shasum -a 256 *.dmg *.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: current-release
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: current-release
+      - name: Verify uploaded assets before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          files=("Current-$version-arm64.dmg" "Current-$version-dependency-sources.zip")
+          sha256sum --check SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view "$tag" --json isDraft > existing.json; then
+            jq -e '.isDraft' existing.json || { echo "Already published. Use a new version."; exit 1; }
+          else
+            {
+              echo "Download **${files[0]}** for Apple Silicon Macs. The dependency sources ZIP is optional."
+              echo
+              echo "Quit Current before upgrading. This build is ad hoc signed and unnotarized. See the [installation guide](https://github.com/$GH_REPO/blob/$tag/docs/install.md)."
+              echo
+              echo '## SHA-256'
+              echo '~~~'
+              cat SHA256SUMS
+              echo '~~~'
+            } > notes.md
+            gh release create "$tag" --verify-tag --draft --title "Current $version for macOS" --notes-file notes.md --generate-notes
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber
+          id=$(gh release view "$tag" --json databaseId --jq .databaseId)
+          gh api "repos/$GH_REPO/releases/$id" > assets.json
+          jq -e '.assets | length == 2' assets.json
+          for file in "${files[@]}"; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --arg file "$file" --arg digest "$digest" \
+              '.assets[] | select(.name == $file) | .state == "uploaded" and .digest == $digest' assets.json
+          done
+          gh release edit "$tag" --draft=false --latest

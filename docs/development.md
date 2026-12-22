@@ -80,3 +80,24 @@ Run `bash Tests/local-signing.sh` to check two different local builds against a 
 Run `Tools/dmg.sh` after a full build to package a local disk image. The version comes from the built app. When updating versions, keep the app and Safari plists in sync.
 
 Tools/release.sh --check evaluates the signing preflight for a future distribution build. Signing requires an installed Developer ID Application identity. The signed distribution path and notarization have not been exercised. ThirdParty/Inventory.json inside the bundle indexes staged library notices. Redistribution review is still required before public release.
+
+## Automated releases
+
+GitHub Actions builds an Apple Silicon DMG and a matching dependency sources ZIP for stable version tags. No personal GitHub token, Apple account or local signing key is required. The app is ad hoc signed and unnotarized.
+
+Start from an up-to-date main branch with your changes committed. Replace 0.9.24 below with the next version.
+
+```sh
+python3 Tools/version.py bump 0.9.24
+git diff
+git add Info.plist Safari/Info.plist Browser/Extension/manifest.json README.md docs/install.md
+git commit -m "Prepare Current 0.9.24"
+git tag v0.9.24
+git push --atomic origin main v0.9.24
+```
+
+If main requires review, merge the version changes first. Tag the merged commit on main and push the tag. Only a pushed tag like `v0.9.24` publishes. A manual **Actions → Release Current → Run workflow** or a packaging change on main runs a test build only. Download its artifact from the run summary within seven days.
+
+The workflow checks versions, runs the test suite, checks the app signature and dependency notices, and verifies the disk image. It uploads both files to a draft and checks GitHub’s SHA-256 digests before publishing as Latest. GitHub generates the change list from merged pull requests. The publish job alone has write access to releases.
+
+If a build or upload fails, open the failed run in Actions, inspect the log and rerun failed jobs for transient errors. A retry replaces matching files in an existing draft for that tag. Published releases are never overwritten. For a source fix, commit the change and use a new version. Avoid pushing old version tags since each successful publication becomes Latest.
