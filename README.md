@@ -4,6 +4,8 @@ A native macOS download manager for direct files, web media and BitTorrent. Star
 
 **[Download Current 0.9.23 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.23/Current-0.9.23-arm64.dmg)** · [Installation and first launch](docs/install.md)
 
+**[Download Send to Current 0.9.24 for Firefox (.xpi)](https://github.com/rajesh-zero/Current-Downloader/releases/download/firefox-v0.9.24/Send-to-Current-0.9.24.xpi)** · [Firefox installation](#firefox-installation)
+
 Resize, hide and sort columns, click **#** to order downloads by date added, and right-click a transfer to copy its original link.
 
 Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.23) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
@@ -11,6 +13,17 @@ Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check t
 ![Current showing a paused download](docs/images/current-app.png)
 
 **[User guide](docs/guide.md)** · **[Development and testing](docs/development.md)** · **[iPhone handoff](Browser/iPhone/Setup.md)** · **[Contributing](CONTRIBUTING.md)**
+
+## Firefox installation
+
+1. Install and open Current on your Mac.
+2. Open the [Mozilla-signed Firefox installer](https://github.com/rajesh-zero/Current-Downloader/releases/download/firefox-v0.9.24/Send-to-Current-0.9.24.xpi) in Firefox. If Firefox prompts you to install **Send to Current**, review the permissions and click **Add**.
+3. If Firefox saves the file, open `about:addons`, click the gear icon, choose **Install Add-on From File…**, select the downloaded `.xpi`, and click **Add**.
+4. Reload any open pages and click a supported file link. If Firefox asks to open Current, allow it.
+
+The extension stays installed across restarts. File capture is on by default. Hold **Shift** while clicking to use Firefox for one download, or open **Send to Current** in the Extensions menu to change capture for a site.
+
+The Mac app and Firefox extension are released separately. To update the extension, repeat these steps with the new signed XPI.
 
 ## Download history
 
@@ -49,7 +62,7 @@ The full app includes the transfer runtime. Run `Tests/run.sh` in the checkout t
 
 Press **⌘N**, paste a direct file URL and choose a folder. Click **Download**, then select the row to inspect progress. Double-click a completed item to reveal it in Finder. **Clear All** removes completed entries and keeps the files.
 
-For browser capture, open **Settings → Browser Setup**. Local Safari builds may require temporary extension approval. See the [guide](docs/guide.md) for setup, media sign-in and limitations. Use content you have permission to download. DRM-protected media is unsupported.
+For Firefox, follow the [signed extension instructions](#firefox-installation). For Safari or Chromium, open **Settings → Browser Setup**. Local Safari builds may require temporary extension approval. See the [guide](docs/guide.md) for setup, media sign-in and limitations. Use content you have permission to download. DRM-protected media is unsupported.
 
 ## Updates and privacy
 

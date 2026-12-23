@@ -30,7 +30,11 @@ def bump(version):
     if tuple(map(int, version.split("."))) <= tuple(map(int, old.split("."))):
         raise SystemExit("Choose a newer version")
     for path in [*plists, manifest, Path("docs/install.md"), Path("README.md")]:
-        text = path.read_text().replace(old, version)
+        # Signed Firefox releases have their own tags and version cycle.
+        text = "".join(
+            line if "/releases/download/firefox-v" in line else line.replace(old, version)
+            for line in path.read_text().splitlines(keepends=True)
+        )
         if path in plists:
             text = text.replace(f"<string>{build}</string>", f"<string>{build+1}</string>")
         path.write_text(text)
