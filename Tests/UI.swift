@@ -17,6 +17,20 @@ import SwiftUI
         pasteboard.releaseGlobally()
         print("Copy Download Link preserved the signed query on an isolated pasteboard")
         let sample = store.jobs
+        do {
+            let cache = DateRanks()
+            var many = (0..<10_000).map { Job(url:"",kind:"File",quality:"",folder:"",name:String($0)) }
+            cache.refresh(many)
+            many[0].done = 999
+            let refreshed = LibrarySnapshot(many,filter:"All Downloads",lane:"All queues",search:"",sort:"Newest",dates:cache)
+            precondition(refreshed.rows.last?.done == 999 && refreshed.numbers[many[0].id] == 1)
+            many.swapAt(0, 500)
+            cache.refresh(many)
+            precondition(cache.ranks[many[0].id] == 1)
+            many[0].addedAt = Date()
+            cache.refresh(many)
+            precondition(cache.ranks[many[0].id] == 10_000)
+        }
         for order in ["Newest","Oldest","Queue order","Name","Size","Speed","Status"] {
             let result = LibrarySnapshot(sample, filter:"All Downloads", lane:"All queues", search:"", sort:order)
             var expected = Array(sample.reversed())

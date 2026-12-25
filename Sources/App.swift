@@ -96,6 +96,7 @@ let colors: [String: Color] = ["File": .blue, "Media": .purple, "Torrent": .teal
 }
 
 struct Library: View {
+    @LocalState private var dates = DateRanks()
     @ObservedObject var store: QueueStore
     @LocalState private var filter: String? = "All Downloads"
     @LocalState private var search = ""
@@ -275,7 +276,7 @@ struct Library: View {
         }
     }
     var body: some View {
-        let snapshot = LibrarySnapshot(store.jobs, filter:filter ?? "All Downloads", lane:queueFilter, search:search, sort:sort, reversed:reverseSort)
+        let snapshot = LibrarySnapshot(store.jobs, filter:filter ?? "All Downloads", lane:queueFilter, search:search, sort:sort, reversed:reverseSort, dates:dates)
         let visible = snapshot.rows
         NavigationSplitView {
             List(selection: $filter) {
