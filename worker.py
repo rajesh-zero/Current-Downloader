@@ -208,6 +208,18 @@ class NativeResponse:
             raise requests.exceptions.ChunkedEncodingError('Interrupted HTTPS response')
 
 
+def connection_target(current, maximum, rate, previous, limit, response_times):
+    # A persistently slow origin can still benefit from parallelism. Back off
+    # when latency rises sharply without a corresponding throughput gain.
+    congested = (len(response_times) >= 4 and
+                 min(response_times[-2:]) > max(.4, min(response_times[:-2]) * 3))
+    if previous and (rate < previous * .65 or (congested and rate <= previous * 1.05)):
+        return max(1, current - 1)
+    if limit and rate >= limit * .9:
+        return current
+    return min(maximum, current + 1)
+
+
 def direct(job, stage):
     import requests
     url = job['url']
@@ -408,6 +420,7 @@ def direct(job, stage):
     started = time.monotonic()
     stopping = threading.Event()
     throttled = threading.Event()
+    response_times = deque(maxlen=12)
     local = threading.local()
 
     last_map = 0
@@ -450,6 +463,7 @@ def direct(job, stage):
         h = {**headers, 'Range': f'bytes={lo}-{end-1}', 'If-Range': validator}
         if not hasattr(local, 'session'):
             local.session = requests.Session()
+        sent = time.monotonic()
         with fetch(source, session=local.session, headers=h, timeout=30, stream=True) as r, part.open('r+b', buffering=0) as f:
             if r.status_code in transient:
                 throttled.set()
@@ -457,6 +471,8 @@ def direct(job, stage):
             if (r.status_code != 206 or r.headers.get('Content-Range') != f'bytes {lo}-{end-1}/{size}'
                     or r.headers.get('ETag') != validator or r.headers.get('Content-Encoding','identity') != 'identity'):
                 raise ValueError('File changed or server returned an invalid range. Retry the download.')
+            with checkpoint:
+                response_times.append(time.monotonic() - sent)
             f.seek(lo)
             position = lo
             for data in r.iter_content(256 * 1024):
@@ -552,10 +568,9 @@ def direct(job, stage):
                     with checkpoint:
                         done = baseline + transferred
                     rate = (done - last_done) / (now - last_sample)
-                    if previous_rate and rate < previous_rate * .65:
-                        capacity = max(1, capacity - 1)
-                    elif not limit or rate < limit * .9:
-                        capacity = min(maximum, capacity + 1)
+                    with checkpoint:
+                        timings = list(response_times)
+                    capacity = connection_target(capacity, maximum, rate, previous_rate, limit, timings)
                     last_sample, last_done, previous_rate = now, done, rate
                     emit(detail=f'{capacity} target connections • resumable', suggestedConnections=capacity if not limit else None)
         finally:

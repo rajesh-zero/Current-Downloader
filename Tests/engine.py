@@ -109,3 +109,12 @@ with tempfile.TemporaryDirectory() as folder:
     assert hashlib.file_digest((Path(folder)/'uneven.bin').open('rb'),'sha256').digest() == hashlib.file_digest((Path(folder)/'large.bin').open('rb'),'sha256').digest()
     print('Adaptive tail sharing passed')
     origin.shutdown()
+
+sys.path.insert(0, str(worker.parent))
+from worker import connection_target
+slow = [.1, .1, .9, .8]
+assert connection_target(3, 8, 100, 100, 0, slow) == 2
+assert connection_target(3, 8, 130, 100, 0, slow) == 4
+assert connection_target(3, 8, 100, 100, 100, [.1]*4) == 3
+assert connection_target(1, 8, 50, 100, 0, slow) == 1
+print("Response time, throughput and rate cap feedback passed")
