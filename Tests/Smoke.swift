@@ -9,6 +9,23 @@ import Foundation
             let interval = QueueStore.tickInterval(busy:flags & 1 != 0, clipboard:flags & 2 != 0, scheduled:flags & 4 != 0)
             precondition(interval == (flags == 0 ? 5 : 1))
         }
+        do {
+            let history = history.deletingLastPathComponent().appending(path:"delta/queue.json")
+            try FileManager.default.createDirectory(at:history.deletingLastPathComponent(),withIntermediateDirectories:true)
+            let db = try TransferHistory(legacy:history)
+            _ = try db.load()
+            var items = (0..<1000).map { Job(url:"",kind:"File",quality:"",folder:"",name:String($0)) }
+            try db.save(items)
+            items[400].done = 100
+            items.removeLast()
+            try db.save(items)
+            let restored = try db.load()
+            precondition(restored == items)
+            items[400].id = items[20].id
+            do { try db.save(items); fatalError("Duplicate ID accepted") } catch {}
+            let unchanged = try db.load()
+            precondition(unchanged == restored)
+        }
         let store = QueueStore(history: history, monitor:false)
         defer { try? FileManager.default.removeItem(at: tmp) }
         // A cancelled worker can exit before reading the request.

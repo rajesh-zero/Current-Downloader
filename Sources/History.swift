@@ -124,9 +124,19 @@ final class TransferHistory {
     }
     func save(_ jobs:[Job]) throws {
         guard ready else { throw Failure.invalid }
-        guard jobs != snapshot else { return }
-        guard Set(jobs.lazy.map(\.id)).count == jobs.count else { throw Failure.invalid }
-        try commit(jobs, target:mode)
+        var changed = IndexSet()
+        var identitiesChanged = jobs.count > snapshot.count
+        for index in jobs.indices {
+            guard index < snapshot.count else {
+                changed.insert(integersIn:index..<jobs.count)
+                break
+            }
+            if jobs[index].id != snapshot[index].id { identitiesChanged = true }
+            if jobs[index] != snapshot[index] { changed.insert(index) }
+        }
+        guard !changed.isEmpty || jobs.count != snapshot.count else { return }
+        if identitiesChanged && Set(jobs.lazy.map(\.id)).count != jobs.count { throw Failure.invalid }
+        try commit(jobs, target:mode, changed:changed)
     }
 
     func setEncryption(_ enabled: Bool, jobs: [Job]) throws {
@@ -137,7 +147,7 @@ final class TransferHistory {
         try commit(jobs, target:enabled ? .encrypted : .plain)
     }
 
-    private func commit(_ jobs:[Job], target: Mode) throws {
+    private func commit(_ jobs:[Job], target: Mode, changed: IndexSet? = nil) throws {
         try exec("BEGIN IMMEDIATE")
         do {
             guard try readMode() == mode else { throw Failure.invalid }
@@ -146,11 +156,13 @@ final class TransferHistory {
                 defer { sqlite3_finalize(check) }
                 guard sqlite3_step(check) == SQLITE_DONE else { throw Failure.invalid }
             }
-            try exec("DELETE FROM transfers WHERE position >= \(jobs.count)")
+            if changed == nil || jobs.count < snapshot.count {
+                try exec("DELETE FROM transfers WHERE position >= \(jobs.count)")
+            }
             let insert = try statement("INSERT OR REPLACE INTO transfers(position,sealed) VALUES(?,?)")
             defer { sqlite3_finalize(insert) }
-            for (index,job) in jobs.enumerated() {
-                if mode == target && index < snapshot.count && snapshot[index] == job { continue }
+            for index in changed ?? IndexSet(integersIn:jobs.indices) {
+                let job = jobs[index]
                 let data = try encoder.encode(job)
                 let bytes = target == .encrypted ? try transform(data,position:index,seal:true) : data
                 sqlite3_reset(insert)
