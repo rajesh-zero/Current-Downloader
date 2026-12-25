@@ -5,6 +5,10 @@ import Foundation
     @MainActor static func main() async throws {
         let tmp = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let history = tmp.appending(path: "queue.json")
+        for flags in 0..<8 {
+            let interval = QueueStore.tickInterval(busy:flags & 1 != 0, clipboard:flags & 2 != 0, scheduled:flags & 4 != 0)
+            precondition(interval == (flags == 0 ? 5 : 1))
+        }
         let store = QueueStore(history: history, monitor:false)
         defer { try? FileManager.default.removeItem(at: tmp) }
         // A cancelled worker can exit before reading the request.

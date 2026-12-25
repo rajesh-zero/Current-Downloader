@@ -456,7 +456,20 @@ struct Update: Decodable {
     private let preferences = PreferenceSync()
     private var nextSync = Date.distantPast
     @Published var syncError = ""
+    static func tickInterval(busy: Bool, clipboard: Bool, scheduled: Bool) -> TimeInterval {
+        busy || clipboard || scheduled ? 1 : 5
+    }
+
+    private func wakeClock() {
+        guard let clock, clock.fireDate.timeIntervalSinceNow > 1 else { return }
+        clock.fireDate = Date().addingTimeInterval(1)
+    }
+
     func tick() {
+        let scheduled = jobs.contains { $0.state == "Scheduled" }
+        let busy = !active.isEmpty || rates.contains { $0 > 0 }
+        let interval = Self.tickInterval(busy:busy, clipboard:watchEnabled && UserDefaults.standard.bool(forKey:"watchLinks"), scheduled:scheduled)
+        if interval > 1 { clock?.fireDate = Date().addingTimeInterval(interval) }
         if watchEnabled {
             if Date() >= nextSync {
                 nextSync = Date().addingTimeInterval(20)
@@ -468,14 +481,14 @@ struct Update: Decodable {
             checkPhone()
             checkClipboard()
             let show = UserDefaults.standard.object(forKey:"dockProgress") as? Bool ?? true
-            let label = show ? Self.badge(jobs) : nil
+            let label = show && !active.isEmpty ? Self.badge(jobs) : nil
             if NSApp?.dockTile.badgeLabel != label { NSApp?.dockTile.badgeLabel = label }
         }
         refreshPolicy()
         if !policy.waiting { checkFeed() }
         watchFolders()
-        if jobs.contains(where: { $0.state == "Scheduled" && ($0.startAt ?? .distantPast) <= Date() }) { pump() }
-        if !active.isEmpty || rates.contains(where: { $0 > 0 }) {
+        if scheduled && jobs.contains(where: { $0.state == "Scheduled" && ($0.startAt ?? .distantPast) <= Date() }) { pump() }
+        if busy {
             transferRates = transferRates.filter { active[$0.key] != nil }
             for job in jobs where job.state == "Active" {
                 transferRates[job.id] = Array((transferRates[job.id] ?? []).suffix(59)) + [job.speed]
@@ -699,6 +712,7 @@ struct Update: Decodable {
     }
 
     func save() {
+        wakeClock()
         guard let database else { return }
         do { try database.save(jobs) }
         catch { warning = error.localizedDescription }
