@@ -4,6 +4,18 @@ import SwiftUI
 import UserNotifications
 import SafariServices
 
+struct SpeedGraph: View {
+    @ObservedObject var history: SpeedHistory
+    var hideIdle = false
+
+    var body: some View {
+        if !hideIdle || history.rates.contains(where: { $0 > 0 }) {
+            ActivityGraph(samples:history.rates)
+                .help("Last 60 seconds • peak " + bytes(history.rates.max() ?? 0) + "/s")
+        }
+    }
+}
+
 struct ActivityGraph: View {
     let samples: [Int]
     var body: some View {
@@ -116,8 +128,7 @@ struct Tray: View {
                 Label(bytes(store.speed)+"/s",systemImage:"arrow.down").monospacedDigit()
             }
             if !counts.isEmpty { Text(counts).font(.caption).foregroundStyle(.secondary) }
-            ActivityGraph(samples:store.rates)
-                .help("Last 60 seconds • peak " + bytes(store.rates.max() ?? 0) + "/s")
+            SpeedGraph(history:store.speedHistory)
             if displayed.isEmpty { Text("No active downloads").foregroundStyle(.secondary) }
             else {
                 ScrollView {

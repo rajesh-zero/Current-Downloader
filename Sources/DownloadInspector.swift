@@ -62,7 +62,8 @@ struct DownloadInspector: View {
     }
 
     let job: Job
-    let samples: [Int]
+    @ObservedObject var history: SpeedHistory
+    private var samples: [Int] { history.transfers[job.id] ?? [] }
     let reveal, more, close: () -> Void
     var availableHeight: CGFloat = 620
     var availableWidth: CGFloat = 750

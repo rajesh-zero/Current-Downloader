@@ -193,6 +193,11 @@ struct Update: Decodable {
     }
 }
 
+@MainActor final class SpeedHistory: ObservableObject {
+    @Published var rates: [Int] = []
+    var transfers: [String:[Int]] = [:]
+}
+
 @MainActor final class QueueStore: ObservableObject {
     @Published var jobs: [Job] = []
     @Published var mediaRequests: [Job] = []
@@ -310,8 +315,7 @@ struct Update: Decodable {
     }
     private var termination: NSObjectProtocol?
     private var clock: Timer?
-    private(set) var transferRates: [String:[Int]] = [:]
-    @Published var rates: [Int] = []
+    let speedHistory = SpeedHistory()
     @Published var batchRequested = false
     var browserBatch = ""
     @Published var maxConcurrent = max(1, min(12, UserDefaults.standard.object(forKey:"parallel") as? Int ?? 3)) {
@@ -467,7 +471,7 @@ struct Update: Decodable {
 
     func tick() {
         let scheduled = jobs.contains { $0.state == "Scheduled" }
-        let busy = !active.isEmpty || rates.contains { $0 > 0 }
+        let busy = !active.isEmpty || speedHistory.rates.contains { $0 > 0 }
         let interval = Self.tickInterval(busy:busy, clipboard:watchEnabled && UserDefaults.standard.bool(forKey:"watchLinks"), scheduled:scheduled)
         if interval > 1 { clock?.fireDate = Date().addingTimeInterval(interval) }
         if watchEnabled {
@@ -489,11 +493,12 @@ struct Update: Decodable {
         watchFolders()
         if scheduled && jobs.contains(where: { $0.state == "Scheduled" && ($0.startAt ?? .distantPast) <= Date() }) { pump() }
         if busy {
-            transferRates = transferRates.filter { active[$0.key] != nil }
+            speedHistory.transfers = speedHistory.transfers.filter { active[$0.key] != nil }
             for job in jobs where job.state == "Active" {
-                transferRates[job.id] = Array((transferRates[job.id] ?? []).suffix(59)) + [job.speed]
+                speedHistory.transfers[job.id] = Array((speedHistory.transfers[job.id] ?? []).suffix(59)) + [job.speed]
             }
-            rates = Array(rates.suffix(59)) + [speed]
+            let next = Array(speedHistory.rates.suffix(59)) + [speed]
+            speedHistory.rates = next
         }
     }
 

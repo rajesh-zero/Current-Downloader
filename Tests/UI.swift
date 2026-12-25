@@ -174,7 +174,8 @@ import SwiftUI
             job.done = job.total / 25
             UserDefaults.standard.set(360.0,forKey:"downloadInspectorHeight")
             defer { UserDefaults.standard.removeObject(forKey:"downloadInspectorHeight") }
-            let panel = DownloadInspector(job:job,samples:[22000,30000,37300],reveal:{},more:{},close:{},tab:.progress)
+            store.speedHistory.transfers[job.id] = [22000,30000,37300]
+            let panel = DownloadInspector(job:job,history:store.speedHistory,reveal:{},more:{},close:{},tab:.progress)
             let view = NSHostingView(rootView:panel.frame(width:606))
             let window = NSWindow(contentRect:NSRect(x:-4000,y:0,width:606,height:360),styleMask:.borderless,backing:.buffered,defer:false)
             window.contentView = view
@@ -215,7 +216,8 @@ import SwiftUI
         precondition(DownloadInspector.height(50,in:620) == 140)
         for width in [500,900] {
             for tab in DownloadInspector.Tab.allCases {
-                let panel = DownloadInspector(job:job,samples:[0,37300],reveal:{},more:{},close:{},tab:tab)
+                store.speedHistory.transfers[job.id] = [0,37300]
+                let panel = DownloadInspector(job:job,history:store.speedHistory,reveal:{},more:{},close:{},tab:tab)
                 let view = NSHostingView(rootView:panel.frame(width:CGFloat(width)))
                 view.frame.size = view.fittingSize
                 view.layoutSubtreeIfNeeded()

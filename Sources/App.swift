@@ -229,7 +229,7 @@ struct Library: View {
     @ViewBuilder private func selectionBar(_ visible:[Job], size:CGSize) -> some View {
         let ids = marked.isEmpty ? marked : marked.intersection(visible.lazy.map(\.id))
         if ids.count == 1, let job = visible.first(where: { ids.contains($0.id) }) {
-            DownloadInspector(job:job, samples:store.transferRates[job.id] ?? [],
+            DownloadInspector(job:job, history:store.speedHistory,
                               reveal:{ store.reveal(job) }, more:{ inspecting = job },
                               close:{ marked.removeAll(); anchor = nil }, availableHeight:size.height, availableWidth:size.width, preview:{ quickLook = $0 })
         } else if !ids.isEmpty {
@@ -286,7 +286,7 @@ struct Library: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 206)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment:.leading,spacing:6) {
-                    if store.rates.contains(where: { $0 > 0 }) { ActivityGraph(samples:store.rates) }
+                    SpeedGraph(history:store.speedHistory, hideIdle:true)
                     HStack {
                         Label(bytes(store.speed) + "/s", systemImage: "arrow.down").monospacedDigit()
                         Spacer()
