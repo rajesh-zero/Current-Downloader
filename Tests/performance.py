@@ -18,6 +18,12 @@ block = os.urandom(65536)
 class Fixture(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionResetError, BrokenPipeError):
+            pass  # Range probes may close before reading the response.
+
     def log_message(self, *args):
         pass
 
