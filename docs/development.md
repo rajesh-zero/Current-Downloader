@@ -101,3 +101,13 @@ If main requires review, merge the version changes first. Tag the merged commit 
 The workflow checks versions, runs the test suite, checks the app signature and dependency notices, and verifies the disk image. It uploads both files to a draft and checks GitHub’s SHA-256 digests before publishing as Latest. GitHub generates the change list from merged pull requests. The publish job alone has write access to releases.
 
 If a build or upload fails, open the failed run in Actions, inspect the log and rerun failed jobs for transient errors. A retry replaces matching files in an existing draft for that tag. Published releases are never overwritten. For a source fix, commit the change and use a new version. Avoid pushing old version tags since each successful publication becomes Latest.
+
+### Measuring worker performance
+
+Run `.venv/bin/python Tests/performance.py` for development or
+`Current.app/Contents/Resources/runtime/bin/python -IB Tests/performance.py`
+for the bundled interpreter. Run from the checkout matching the build.
+Each sample starts a new worker and downloads from a loopback server.
+The reported median includes process startup, transfer and exit. The test
+checks every saved file outside the timed interval. Compare the same runtime,
+hardware and power mode. This test does not measure public network speed.
