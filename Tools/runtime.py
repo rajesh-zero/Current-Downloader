@@ -64,4 +64,5 @@ with ThreadPoolExecutor(max_workers=5) as pool:
 for name in ['ffmpeg','ffprobe','node']:
     subprocess.run([tools/name,'-version' if name!='node' else '--version'],check=True,stdout=subprocess.DEVNULL)
 subprocess.run([tools/'python','-IB','-c','import requests,yt_dlp,libtorrent,ssl'],check=True)
+subprocess.run([tools/"python", "-IB", "Tools/precompile.py"], check=True)
 print('Runtime ready', len(libs),'Mach-O files')

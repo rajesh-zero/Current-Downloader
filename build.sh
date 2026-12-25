@@ -43,7 +43,7 @@ sips -z 48 48 Browser/Safari/icon128.png --out Browser/Safari/icon48.png >/dev/n
 cp -R Browser/Safari "$app/Resources/Browser/"
 bash Safari/build.sh "$app"
 if [ "${1:-}" != --quick ]; then
-  if [ ! -f .build/pack/ready ] || [ Tools/runtime.py -nt .build/pack/ready ] || [ requirements.txt -nt .build/pack/ready ]; then
+  if [ ! -f .build/pack/ready ] || [ Tools/runtime.py -nt .build/pack/ready || Tools/precompile.py -nt .build/pack/ready ] || [ requirements.txt -nt .build/pack/ready ]; then
     .venv/bin/python Tools/runtime.py "$stage"
     mkdir -p .build/pack
     if [ -d .build/pack/runtime ]; then mv .build/pack/runtime "$stage/previous-runtime"; fi
