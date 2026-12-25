@@ -62,3 +62,16 @@ with tempfile.TemporaryDirectory() as root:
     r=subprocess.run([sys.executable,'worker.py'],input=json.dumps(job),capture_output=True,text=True)
     assert 'linked file' in r.stdout and target.read_bytes()==b'untouched'
 print('Unsafe names and linked staging file passed')
+
+from io import BytesIO
+from types import SimpleNamespace
+from worker import NativeResponse
+response = object.__new__(NativeResponse)
+response.proc = SimpleNamespace(stdout=BytesIO(b"abcdefghij"), wait=lambda:0)
+chunks = response.iter_content(4)
+first = next(chunks)
+assert bytes(first) == b"abcd"
+second = next(chunks)
+assert second.obj is first.obj and bytes(second) == b"efgh"
+assert bytes(next(chunks)) == b"ij" and next(chunks, None) is None
+print("Native HTTPS buffer reuse and final short read passed")

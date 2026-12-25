@@ -200,8 +200,10 @@ class NativeResponse:
 
     def iter_content(self, length):
         import requests
-        while data := self.proc.stdout.read(length):
-            yield data
+        # Each range writer consumes its view before requesting the next chunk.
+        buffer = memoryview(bytearray(length))
+        while count := self.proc.stdout.readinto(buffer):
+            yield buffer[:count]
         if self.proc.wait():
             raise requests.exceptions.ChunkedEncodingError('Interrupted HTTPS response')
 
