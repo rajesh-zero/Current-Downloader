@@ -65,15 +65,46 @@ class SpaceGuard:
     def __init__(self, folder):
         self.folder = folder
         self.next_check = 0
+        self.lock = threading.Lock()
+        self.ledger = os.environ.get("CURRENT_RESERVATIONS")
+
+    def reserve_space(self, needed):
+        if not self.ledger:
+            return self.ensure_free(needed)
+        import sqlite3
+        from contextlib import closing
+        # One transfer per worker. SQLite serializes admission across folders on
+        # the same volume. A dead process cannot retain a reservation.
+        device = os.stat(self.folder).st_dev
+        pid = os.getpid()
+        with closing(sqlite3.connect(self.ledger, timeout=5)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS space(pid INTEGER PRIMARY KEY, device INTEGER, remaining INTEGER)")
+            reserved = 0
+            for other, amount in db.execute("SELECT pid,remaining FROM space WHERE device=? AND pid!=?",(device,pid)).fetchall():
+                try:
+                    os.kill(other,0)
+                except ProcessLookupError:
+                    db.execute("DELETE FROM space WHERE pid=?",(other,))
+                except PermissionError:
+                    reserved += amount
+                else:
+                    reserved += amount
+            self.ensure_free(needed + reserved)
+            db.execute("INSERT OR REPLACE INTO space VALUES(?,?,?)",(pid,device,needed))
+
+    def ensure_free(self, needed):
+        if shutil.disk_usage(self.folder).free < self.reserve + needed:
+            raise OSError(errno.ENOSPC, 'Free up disk space and resume the download.')
 
     def check(self, needed=0, force=False):
         now = time.monotonic()
         if not force and now < self.next_check:
             return
-        free = shutil.disk_usage(self.folder).free
-        if free < self.reserve + max(0, needed):
-            raise OSError(errno.ENOSPC, 'Free up disk space and resume the download.')
-        self.next_check = now + .5
+        with self.lock:
+            if force or now >= self.next_check:
+                self.reserve_space(max(0,int(needed)))
+                self.next_check = now + .5
 
 
 def emit(**event):

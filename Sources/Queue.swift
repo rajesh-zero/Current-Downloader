@@ -991,6 +991,7 @@ struct Update: Decodable {
             proc.environment?["CURRENT_HTTP"] = Bundle.main.executableURL?.deletingLastPathComponent().appending(path:"CurrentHTTP").path
         }
         proc.environment?["CURRENT_SHARE"] = rateFile.path
+        proc.environment?["CURRENT_RESERVATIONS"] = history.deletingLastPathComponent().appending(path:"reservations.sqlite3").path
         if job.kind == "File" { proc.environment?["CURRENT_CONNECTIONS"] = connectionFile.path }
         proc.standardInput = input
         proc.standardOutput = output

@@ -83,3 +83,25 @@ with tempfile.TemporaryDirectory() as root:
             path.write_text(value)
             assert range_budget(8) == expected
 print("Live global range budget and per-file maximum passed")
+
+with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,CURRENT_RESERVATIONS=str(Path(root)/"space.sqlite")):
+    worker = subprocess.Popen([sys.executable,"-c",
+        'import sys,time; from worker import SpaceGuard; SpaceGuard(sys.argv[1]).check(3000); print("ready",flush=True); time.sleep(20)',root],stdout=subprocess.PIPE)
+    try:
+        assert worker.stdout.readline() == b"ready\n"
+        with patch("shutil.disk_usage") as usage:
+            usage.return_value.free = SpaceGuard.reserve + 4096
+            SpaceGuard(root).check(1000)
+            try:
+                SpaceGuard(root).check(2000)
+                raise AssertionError("oversubscribed")
+            except OSError as e:
+                assert e.errno == errno.ENOSPC
+            worker.kill()
+            worker.wait()
+            SpaceGuard(root).check(4096)
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait()
+print("Concurrent volume reservations and crash cleanup passed")
