@@ -32,3 +32,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert Path(event['path']).read_bytes()==data
     server.shutdown()
 print('Mirror mixing, failure recovery and rejection of corrupt content passed')
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from worker import MirrorPool
+pool = MirrorPool(2)
+assert pool.acquire(set()) == 0 and pool.acquire(set()) == 1
+pool.finish(0,1024,1)
+pool.finish(1,8192,1)
+assert pool.acquire(set()) == 1
+pool.finish(1,0,0,failed=True)
+assert pool.acquire(set()) == 0
+print("Measured mirror preference and failed mirror isolation passed")

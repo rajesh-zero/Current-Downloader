@@ -208,6 +208,41 @@ class NativeResponse:
             raise requests.exceptions.ChunkedEncodingError('Interrupted HTTPS response')
 
 
+class MirrorPool:
+    """Sample each source first, then assign ranges by measured spare throughput."""
+    def __init__(self, count):
+        self.rates = [None] * count
+        self.busy = [0] * count
+        self.failed = set()
+        self.lock = threading.Lock()
+
+    def acquire(self, excluded):
+        with self.lock:
+            choices = [i for i in range(len(self.busy)) if i not in excluded and i not in self.failed]
+            if not choices:
+                return None
+            def score(i):
+                if self.rates[i] is None:
+                    return float("inf") if not self.busy[i] else 0
+                return self.rates[i] / (1 + self.busy[i])
+            index = max(choices, key=score)
+            self.busy[index] += 1
+            return index
+
+    def finish(self, index, count, elapsed, failed=False):
+        with self.lock:
+            self.busy[index] -= 1
+            if failed:
+                if index:
+                    self.failed.add(index)
+                else:
+                    self.rates[index] = 0
+            elif count:
+                rate = count / max(.001, elapsed)
+                previous = self.rates[index]
+                self.rates[index] = .6 * rate + .4 * previous if previous else rate
+
+
 def range_budget(maximum):
     path = os.environ.get("CURRENT_CONNECTIONS")
     if path:
@@ -514,20 +549,34 @@ def direct(job, stage):
             if f.tell() != ends[i]:
                 raise requests.exceptions.ChunkedEncodingError('Incomplete segment')
 
+    pool_stats = MirrorPool(len(origins))
+
     def retry(i):
         for attempt in range(4):
-            try:
-                if i % len(origins):
-                    try:
-                        return segment(i, i % len(origins))
-                    except (requests.RequestException, ValueError):
-                        emit(detail='Mirror unavailable • continuing from original source')
-                return segment(i, 0)
-            except recoverable as exc:
-                delay = backoff(exc,attempt)
-                emit(detail=f'Reconnecting segment {i+1} • attempt {attempt+1} of 3')
-                if stopping.wait(delay):
-                    return
+            tried = set()
+            while True:
+                source = pool_stats.acquire(tried)
+                if source is None:
+                    break
+                tried.add(source)
+                before, began = offsets[i], time.monotonic()
+                try:
+                    segment(i, source)
+                except (requests.RequestException, ValueError) as exc:
+                    pool_stats.finish(source, 0, 0, failed=True)
+                    if source == 0:
+                        original_error = exc
+                    else:
+                        emit(detail='Mirror unavailable • trying another source')
+                    continue
+                pool_stats.finish(source, offsets[i]-before, time.monotonic()-began)
+                return
+            if not isinstance(original_error, recoverable):
+                raise original_error
+            delay = backoff(original_error, attempt)
+            emit(detail=f'Reconnecting segment {i+1} • attempt {attempt+1} of 3')
+            if stopping.wait(delay):
+                return
 
     # Keep the byte boundaries stable on disk even when the worker count changes.
     pending = deque(i for i in range(count) if offsets[i] < limits[i+1])
