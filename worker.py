@@ -243,6 +243,23 @@ class MirrorPool:
                 self.rates[index] = .6 * rate + .4 * previous if previous else rate
 
 
+def restore_ranges(record, tag, size):
+    if not isinstance(record, list) or len(record) not in (2, 3):
+        return None
+    identity, offsets = record[:2]
+    if not isinstance(identity, list) or len(identity) != 3 or identity[:2] != [tag, size]:
+        return None
+    n = identity[2]
+    if type(n) is not int or not 1 <= n <= 304 or not isinstance(offsets, list) or len(offsets) != n:
+        return None
+    limits = record[2] if len(record) == 3 else [size*i//n for i in range(n+1)]
+    if (not isinstance(limits, list) or len(limits) != n+1 or limits[0] != 0 or limits[-1] != size
+            or any(type(v) is not int for v in limits + offsets)
+            or any(a >= b or not a <= pos <= b for a,pos,b in zip(limits,offsets,limits[1:]))):
+        return None
+    return limits, offsets
+
+
 def range_budget(maximum):
     path = os.environ.get("CURRENT_CONNECTIONS")
     if path:
@@ -422,25 +439,17 @@ def direct(job, stage):
     count = max(maximum, min(256, (size + 16777215) // 16777216))
     if job.get('mirrors'):
         tag += ':' + job['checksum'].lower()
-    saved = None
+    limits = [size * i // count for i in range(count + 1)]
+    offsets = limits[:-1]
     if state.exists() and part.exists() and part.stat().st_size == size:
         try:
-            identity, candidate = json.loads(state.read_text())
-            n = identity[2]
-            if (type(n) is int and 1 <= n <= 256 and identity == [tag, size, n]
-                    and isinstance(candidate, list) and len(candidate) == n
-                    and all(type(v) is int and size*i//n <= v <= size*(i+1)//n
-                            for i, v in enumerate(candidate))):
-                count, saved = n, candidate
-        except (TypeError, ValueError, IndexError, KeyError):
-            pass  # An interrupted or invalid checkpoint cannot authorize a resume.
-    limits = [size * i // count for i in range(count + 1)]
-    offsets = saved or limits[:-1]
-    identity = [tag, size, count]
-    # Preserve the original checkpoint geometry. Out-of-order tails are only
-    # committed to the resume file once the preceding bytes have arrived.
+            saved = restore_ranges(json.loads(state.read_text()), tag, size)
+            if saved:
+                limits, offsets = saved
+                count = len(offsets)
+        except ValueError:
+            pass  # An invalid checkpoint cannot authorize a resume.
     ends = limits[1:]
-    owners = list(range(count))
     starts = limits[:-1]
     baseline = sum(offsets) - sum(limits[:-1])
     transferred = 0
@@ -453,11 +462,11 @@ def direct(job, stage):
 
     def save():
         temp = stage / 'ranges.tmp'
-        committed = offsets[:count]
-        for j in sorted(range(count, len(offsets)), key=starts.__getitem__):
-            if committed[owners[j]] == starts[j]:
-                committed[owners[j]] = offsets[j]
-        temp.write_text(json.dumps([identity, committed]))
+        # Keep out-of-order tail progress by saving the actual byte boundaries.
+        order = sorted(range(len(starts)), key=starts.__getitem__)
+        record = [[tag, size, len(order)], [offsets[i] for i in order],
+                  [starts[i] for i in order] + [size]]
+        temp.write_text(json.dumps(record))
         temp.replace(state)
 
     save()
@@ -584,7 +593,7 @@ def direct(job, stage):
         # Run only once all original ranges have been assigned. Leave room
         # for an in-flight chunk at the old writer and limit extra requests.
         with checkpoint:
-            if len(ends) >= count + maximum * 3:
+            if len(ends) >= min(304, count + maximum * 3):
                 return None
             i = max(range(len(ends)), key=lambda j: ends[j] - offsets[j])
             remaining = ends[i] - offsets[i]
@@ -595,7 +604,6 @@ def direct(job, stage):
             ends[i] = mid
             starts.append(mid)
             offsets.append(mid)
-            owners.append(owners[i])
             return len(ends) - 1
 
     capacity = min(maximum, 2 if limit else max(1, min(16, job.get("startConnections", 4))))

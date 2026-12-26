@@ -46,3 +46,11 @@ with tempfile.TemporaryDirectory() as folder,http.server.ThreadingHTTPServer(('1
         assert Path(json.loads(result.stdout.splitlines()[-1])['path']).read_bytes()==data
     server.shutdown()
 print('Eight forced interruptions, range count changes and changed ETag passed')
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from worker import restore_ranges
+assert restore_ranges([["v",100,2],[10,80]],"v",100)==([0,50,100],[10,80])
+assert restore_ranges([["v",100,2],[10,100],[0,75,100]],"v",100)==([0,75,100],[10,100])
+for boundaries in [[0,10,99],[1,10,100],[0,0,100],[0,95,100],[0,True,100],{},None]:
+    assert restore_ranges([["v",100,2],[10,80],boundaries],"v",100) is None
+print("Legacy, split tail and malformed range checkpoints passed")
