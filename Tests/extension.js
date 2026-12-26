@@ -45,7 +45,7 @@ function sendPlayer(host, src, protectedVideo=false, preset="", path="/stories/s
   const callbacks = {};
   let menu, button;
   const video = {
-    currentSrc:src,src:"",mediaKeys:protectedVideo ? {} : null,
+    videoHeight:720,duration:80,dataset:{bitrate:"2000000"},currentSrc:src,src:"",mediaKeys:protectedVideo ? {} : null,
     getBoundingClientRect:()=>({width:400,height:400,left:0,top:0,bottom:400,right:400}),
     closest:()=>null,querySelectorAll:()=>[]
   };
@@ -62,6 +62,7 @@ function sendPlayer(host, src, protectedVideo=false, preset="", path="/stories/s
       requestAnimationFrame:fn=>fn(),getComputedStyle:()=>({visibility:"visible"})});
   changed({["quality:"+page.origin]:{newValue:"720"}},"local");
   callbacks.pointermove({clientX:100,clientY:100});
+  assert.match(button.title,/720p playing .*≈20.0 MB/);
   assert.equal(button.child.tag,"svg");
   assert.ok(!button.textContent);
   assert.equal(button["aria-label"],"Download video");

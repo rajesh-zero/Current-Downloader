@@ -49,10 +49,16 @@
   menu.title = "Choose download quality or audio format";
   menu.setAttribute("aria-label", "Download quality");
   menu.style.cssText = "appearance:none;-webkit-appearance:none;box-sizing:border-box;position:absolute;right:0;top:0;width:24px;height:28px;padding:0;text-align:center;text-align-last:center;cursor:pointer;color:white;background:#1256c7;border:1px solid #ffffff55;border-radius:0 8px 8px 0;font:600 14px system-ui";
+  let sourceInfo;
   for (const [value, label] of [["","▾"],["Best","Best available"],["2160","Up to 2160p"],["1440","Up to 1440p"],["1080","Up to 1080p"],["720","Up to 720p"],["MP3","MP3 audio"],["M4A","M4A audio"]]) {
     const item = document.createElement("option");
     item.value = value;
     item.textContent = label;
+    if (value === "Best") {
+      sourceInfo = document.createElement("option");
+      sourceInfo.disabled = true; sourceInfo.hidden = true;
+      menu.append(sourceInfo);
+    }
     menu.append(item);
   }
   shadow.append(button,menu);
@@ -116,7 +122,22 @@
     }).sort((a,b) => Number(!!a.paused) - Number(!!b.paused))[0];
     if (!video) return hide();
     const r = bounds(video);
-    if (player !== video) refreshTitle();
+    if (player !== video || player.currentSrc !== host.sourceURL || player.videoHeight !== host.sourceHeight) {
+      refreshTitle();
+      host.sourceURL = video.currentSrc;
+      host.sourceHeight = video.videoHeight;
+      const info = [];
+      if (video.videoHeight) info.push(video.videoHeight+"p playing");
+      // Use declared bytes or bitrate, never a partial range's Content-Length.
+      const bytes = Number(video.dataset?.size) || Number(video.dataset?.bitrate) * video.duration / 8;
+      if (Number.isFinite(bytes) && bytes > 0) info.push("≈"+(bytes/1e6).toFixed(1)+" MB");
+      const summary = info.length ? " · "+info.join(" · ") : "";
+      button.title = "Download video"+summary;
+      menu.title = "Choose quality"+summary;
+      sourceInfo.hidden = !info.length;
+      sourceInfo.textContent = "Source"+summary;
+      if (info.length) menu.title += " (current source)";
+    }
     player = video;
     if (!host.isConnected) document.documentElement.append(host);
     host.style.setProperty("top", Math.max(5, Math.min(r.bottom - 38,r.top + 10)) + "px", "important");
