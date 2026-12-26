@@ -388,6 +388,7 @@ struct Preferences: View {
                 Text("Opens a download review in Current when you click a magnet link.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Browser integration") {
+                ChromePairing()
                 Text(safariStatus).font(.caption).foregroundStyle(.secondary)
                     .onAppear { refreshSafari() }
                     .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in refreshSafari() }
@@ -803,6 +804,50 @@ private struct TransferSchedule: View {
                 Picker("Stop",selection:$end) { ForEach(0..<24,id:\.self) { Text(String(format:"%02d:00",$0)) } }
             }
             Text("Equal hours allow all day. Outside the window or on a restricted connection, files pause and new jobs wait. Active media and torrents continue.").font(.caption)
+        }
+    }
+}
+
+struct ChromePairing: View {
+    @AppStorage("chromeID") private var paired = ""
+    @LocalState private var input = ""
+    @LocalState private var message = ""
+    static func manifest(id:String, executable:URL) throws -> Data {
+        guard id.utf8.count == 32, id.allSatisfy({ ("a"..."p").contains($0) }) else {
+            throw CocoaError(.validationStringPatternMatching)
+        }
+        return try JSONSerialization.data(withJSONObject:[
+            "name":"local.current.transfers","description":"Current for Chrome",
+            "path":executable.path,"type":"stdio","allowed_origins":["chrome-extension://\(id)/"]
+        ])
+    }
+
+    var body: some View {
+        DisclosureGroup("Connect Chrome") {
+            Text("Paste the ID for Send to Current from chrome://extensions. Only pair your trusted extension. It can read the number of active transfers and combined speed.").font(.caption)
+            TextField("Extension ID",text:$input).onAppear { input = paired }
+            Button(paired.isEmpty ? "Connect" : "Disconnect") {
+                let fm = FileManager.default
+                let parent = URL.applicationSupportDirectory.appending(path:"Google/Chrome/NativeMessagingHosts")
+                let file = parent.appending(path:"local.current.transfers.json")
+                do {
+                    if paired.isEmpty {
+                        let id = input.trimmingCharacters(in:.whitespacesAndNewlines)
+                        let helper = Bundle.main.executableURL!.deletingLastPathComponent().appending(path:"CurrentBrowser")
+                        let data = try Self.manifest(id:id,executable:helper)
+                        guard fm.isExecutableFile(atPath:helper.path) else { throw CocoaError(.fileNoSuchFile) }
+                        try fm.createDirectory(at:parent,withIntermediateDirectories:true)
+                        try data.write(to:file,options:.atomic)
+                        paired = id
+                    } else {
+                        if fm.fileExists(atPath:file.path) { try fm.removeItem(at:file) }
+                        try? fm.removeItem(at:QueueStore.browserProgress)
+                        paired = ""
+                    }
+                    message = paired.isEmpty ? "Disconnected" : "Connected. Enable the connection in the Chrome popup."
+                } catch { message = "Check the extension ID and Current installation. " + error.localizedDescription }
+            }
+            if !message.isEmpty { Text(message).font(.caption) }
         }
     }
 }

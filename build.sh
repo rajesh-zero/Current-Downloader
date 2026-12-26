@@ -28,6 +28,8 @@ else
 fi
 swiftc "$optimization" Tools/NativeHTTP.swift -o "$app/MacOS/CurrentHTTP"
 sign_current "$app/MacOS/CurrentHTTP"
+swiftc "$optimization" Tools/BrowserBridge.swift -o "$app/MacOS/CurrentBrowser"
+sign_current "$app/MacOS/CurrentBrowser"
 cp worker.py media-rules.json "$app/Resources/"
 cp Info.plist "$app/"
 .venv/bin/python Browser/package.py

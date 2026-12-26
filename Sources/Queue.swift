@@ -469,7 +469,17 @@ struct Update: Decodable {
         clock.fireDate = Date().addingTimeInterval(1)
     }
 
+    static var browserProgress: URL { URL.applicationSupportDirectory.appending(path:"Current/browser-progress.json") }
+    private var publishedProgress = false
+
     func tick() {
+        if watchEnabled, UserDefaults.standard.string(forKey:"chromeID")?.isEmpty == false,
+           !active.isEmpty || publishedProgress {
+            publishedProgress = !active.isEmpty
+            if let data = try? JSONEncoder().encode(["count":active.count,"speed":speed]) {
+                try? data.write(to:Self.browserProgress,options:.atomic)
+            }
+        }
         let scheduled = jobs.contains { $0.state == "Scheduled" }
         let busy = !active.isEmpty || speedHistory.rates.contains { $0 > 0 }
         let interval = Self.tickInterval(busy:busy, clipboard:watchEnabled && UserDefaults.standard.bool(forKey:"watchLinks"), scheduled:scheduled)

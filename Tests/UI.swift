@@ -16,6 +16,11 @@ import SwiftUI
         precondition(pasteboard.types?.contains(where: { $0.rawValue == "org.nspasteboard.source" }) == true)
         pasteboard.releaseGlobally()
         print("Copy Download Link preserved the signed query on an isolated pasteboard")
+        let trusted = String(repeating:"a",count:32)
+        let config = try! ChromePairing.manifest(id:trusted,executable:temp)
+        let manifest = try! JSONSerialization.jsonObject(with:config) as! [String:Any]
+        precondition(manifest["allowed_origins"] as? [String] == ["chrome-extension://"+trusted+"/"])
+        precondition((try? ChromePairing.manifest(id:"*",executable:temp)) == nil)
         let sample = store.jobs
         do {
             let cache = DateRanks()

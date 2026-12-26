@@ -35,6 +35,8 @@ const {chromium} = require("playwright-core");
     const popup = await context.newPage();
     await popup.goto(new URL("popup.html",worker.url()).href);
     assert.equal(await popup.locator("h2").textContent(),"Current");
+    assert.equal(await popup.locator("#extensionID").textContent(),new URL(worker.url()).hostname);
+    assert.equal(await popup.locator("#connect").textContent(),"Connect to Current");
     assert.deepEqual(errors,[]);
     console.log(context.browser().version(),manifest.version,"worker, overlay and popup passed");
   } finally {
