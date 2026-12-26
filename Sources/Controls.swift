@@ -237,6 +237,7 @@ struct Preferences: View {
             }
             Section("Downloads") {
                 LoginSettings()
+                SpotlightSettings(store:store)
                 HStack {
                     Label(QueueStore.destination,systemImage:"folder").lineLimit(1).truncationMode(.middle)
                     Spacer()

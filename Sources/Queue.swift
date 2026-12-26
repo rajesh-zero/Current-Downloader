@@ -804,10 +804,11 @@ struct Update: Decodable {
         } catch { warning = error.localizedDescription }
     }
 
+    var updateIndex: (([Job]) -> Void)?
     func save() {
         wakeClock()
         guard let database else { return }
-        do { try database.save(jobs) }
+        do { try database.save(jobs); updateIndex?(jobs) }
         catch { warning = error.localizedDescription }
     }
 

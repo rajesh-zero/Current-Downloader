@@ -1,3 +1,4 @@
+import CoreSpotlight
 import QuickLook
 import UniformTypeIdentifiers
 import SwiftUI
@@ -77,7 +78,12 @@ let colors: [String: Color] = ["File": .blue, "Media": .purple, "Torrent": .teal
     var body: some Scene {
         Window("Current", id: "main") {
             Library(store: store)
-                .onAppear { notifications.install(store) }
+                .onAppear { notifications.install(store); DownloadIndex.shared.configure(store,enabled:UserDefaults.standard.bool(forKey:"spotlightDownloads")) }
+                .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                          let job = store.jobs.first(where: { $0.id == id }) else { return }
+                    store.reveal(job)
+                }
                 .alert("Encrypt download history?", isPresented:$store.offerHistoryEncryption) {
                     Button("Encrypt History") {
                         Task { @MainActor in

@@ -14,6 +14,7 @@ import SwiftUI
         precondition(!store.sleepAfterQueue && store.shutdownDialog)
         precondition(QueueStore.shutdownRequest().eventID == AEEventID(kAEShowShutdownDialog))
         store.shutdownDialog = false
+        precondition(DownloadIndex.titles(store.jobs) == [store.jobs[1].id:"Example.mp4"])
         let totals = TransferTotals(store.jobs)
         precondition(totals.complete == 1 && totals.failed == 1 && totals.received == 40 && totals.sent == 0)
         let swarmTest = QueueStore(history:temp.appending(path:"swarm.json"), monitor:false)
