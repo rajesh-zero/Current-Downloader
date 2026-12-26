@@ -41,6 +41,7 @@ app.run()
 SWIFT
 swiftc Sources/{PreferenceSync,PhoneInbox,History,HistoryCipher,Queue,MediaInspector,Social}.swift "$folder/main.swift" -o "$app/MacOS/OfferTest"
 codesign --force --sign - "$folder/OfferTest.app"
+if [[ "${LIVE_CHROME:-}" == 1 ]]; then node Tests/chrome-live.cjs "$app/MacOS/CurrentBrowser"; exit; fi
 python3 - "$app/MacOS/CurrentBrowser" <<'PY'
 import json,subprocess,sys,struct
 from pathlib import Path
