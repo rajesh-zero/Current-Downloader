@@ -719,10 +719,28 @@ private struct EditTorrent: View {
     @ObservedObject var store: QueueStore
     let job: Job
     @StateObject private var inspector = MediaInspector()
+    @LocalState private var trackerList = ""
     @LocalState var selection = Set<Int>()
     @LocalState var urgent = Set<Int>()
     var body: some View {
         VStack(alignment:.leading) {
+            DisclosureGroup("Trackers and storage") {
+                TextField("Extra public trackers (HTTPS or UDP)", text:$trackerList)
+                    .onAppear { trackerList = job.extraTrackers?.joined(separator:" ") ?? "" }
+                Text("Leave empty for private torrents. Resume checks existing pieces.").font(.caption)
+                HStack {
+                    Button("Save Trackers") { store.editSwarm(job, trackers:trackerList) }
+                    Button("Move Partial Download…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = false
+                        panel.canChooseDirectories = true
+                        if panel.runModal() == .OK, let target = panel.url {
+                            store.editSwarm(job, trackers:trackerList, destination:target)
+                        }
+                    }
+                    Button("Recheck and Resume") { store.runNow(job) }
+                }
+            }
             if let info = inspector.torrent {
                 TorrentSelection(info:info,selection:$selection,urgent:$urgent)
                 Button("Save File Selection") {

@@ -9,6 +9,19 @@ import SwiftUI
         store.jobs = ["Active","Completed","Failed","Paused"].map {
             Job(url:"",kind:"File",quality:"Best",folder:temp.path,name:"Example.mp4",state:$0,done:10,total:20)
         }
+        let swarmTest = QueueStore(history:temp.appending(path:"swarm.json"), monitor:false)
+        let partial = Job(url:"",kind:"Torrent",quality:"",folder:temp.path,name:"test",state:"Paused")
+        swarmTest.jobs = [partial]
+        let target = temp.appending(path:"new")
+        let sub = ".current-" + partial.id
+        for path in [temp.appending(path:sub), target] {
+            try! FileManager.default.createDirectory(at:path,withIntermediateDirectories:true)
+        }
+        swarmTest.editSwarm(partial,trackers:"http://bad",destination:target)
+        precondition(swarmTest.jobs[0].folder == temp.path)
+        swarmTest.editSwarm(partial,trackers:"udp://example.org:42",destination:target)
+        precondition(swarmTest.jobs[0].extraTrackers == ["udp://example.org:42"])
+        precondition(FileManager.default.fileExists(atPath:target.appending(path:sub).path))
         let signedLink = "https://example.org/master.m3u8?hash=a+b%3D&validto=123"
         let pasteboard = NSPasteboard.withUniqueName()
         CopyDownloadLink(link:signedLink).copy(to:pasteboard)

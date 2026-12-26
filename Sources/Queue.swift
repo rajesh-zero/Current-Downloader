@@ -566,6 +566,36 @@ struct Update: Decodable {
         runNow(jobs[i])
     }
 
+    func editSwarm(_ job: Job, trackers: String, destination: URL? = nil) {
+        guard let i = jobs.firstIndex(where: { $0.id == job.id }),
+              active[job.id] == nil, jobs[i].kind == "Torrent",
+              ["Paused","Failed"].contains(jobs[i].state), UUID(uuidString: job.id) != nil else {
+            warning = "Wait for the torrent to stop before editing."
+            return
+        }
+        let addresses = trackers.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard addresses.count <= 8, addresses.allSatisfy({ address in
+            guard let url = URL(string:address) else { return false }
+            return ["https","udp"].contains(url.scheme) && url.host != nil && url.user == nil && url.password == nil
+        }) else { warning = "Enter up to eight HTTPS or UDP tracker addresses."; return }
+        if let destination, destination.path != jobs[i].folder {
+            let src = URL(filePath: jobs[i].folder).appending(path:".current-" + job.id)
+            let dst = destination.appending(path:src.lastPathComponent)
+            do {
+                let values = try src.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
+                guard values.isDirectory == true, values.isSymbolicLink == false,
+                      renamex_np(src.path, dst.path, UInt32(RENAME_EXCL)) == 0 else {
+                    warning = "Choose a different folder on the same drive without an existing copy."
+                    return
+                }
+                jobs[i].folder = destination.path
+            } catch { warning = error.localizedDescription; return }
+        }
+        jobs[i].extraTrackers = addresses
+        jobs[i].detail = "Torrent settings saved. Resume to recheck downloaded pieces."
+        save()
+    }
+
     func updateSelection(_ id:String, info:TorrentInfo, files:Set<Int>, urgent:Set<Int>) {
         guard let index = jobs.firstIndex(where: { $0.id == id }), jobs[index].kind == "Torrent",
               ["Paused","Failed"].contains(jobs[index].state), !files.isEmpty,
