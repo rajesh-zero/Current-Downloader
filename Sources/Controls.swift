@@ -296,6 +296,7 @@ struct Preferences: View {
                 RatePicker(limit:$limit)
                 TorrentLimits(upload:$upload,seed:$seed,ratio:$ratio)
             }
+            SignedUpdateSettings()
             Section("Media engine") { EngineControl() }
             Section("Facebook and Instagram") {
                 Toggle("Remember sign-ins on this Mac",isOn:$rememberSites)

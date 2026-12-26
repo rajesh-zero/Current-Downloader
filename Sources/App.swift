@@ -14,6 +14,7 @@ let colors: [String: Color] = ["File": .blue, "Media": .purple, "Torrent": .teal
 
 @MainActor final class CurrentLifecycle: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UpdateChecks.shared.schedule()
         let center = NotificationCenter.default
         center.addObserver(self, selector:#selector(windowChanged(_:)), name:NSWindow.willCloseNotification, object:nil)
         center.addObserver(self, selector:#selector(windowChanged(_:)), name:NSWindow.didBecomeMainNotification, object:nil)
