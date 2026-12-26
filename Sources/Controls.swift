@@ -231,6 +231,9 @@ struct Preferences: View {
     @AppStorage("autoInspect") var autoInspect = true
     var body: some View {
         Form {
+            DisclosureGroup("Transfer statistics") {
+                TransferStatistics(store:store,history:store.speedHistory)
+            }
             Section("Downloads") {
                 HStack {
                     Label(QueueStore.destination,systemImage:"folder").lineLimit(1).truncationMode(.middle)

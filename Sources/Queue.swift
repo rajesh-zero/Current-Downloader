@@ -209,6 +209,7 @@ struct Update: Decodable {
 
 @MainActor final class SpeedHistory: ObservableObject {
     @Published var rates: [Int] = []
+    var uploadRates: [Int] = []
     var transfers: [String:[Int]] = [:]
 }
 
@@ -505,7 +506,7 @@ struct Update: Decodable {
             }
         }
         let scheduled = jobs.contains { $0.state == "Scheduled" }
-        let busy = !active.isEmpty || speedHistory.rates.contains { $0 > 0 }
+        let busy = !active.isEmpty || speedHistory.rates.contains { $0 > 0 } || speedHistory.uploadRates.contains { $0 > 0 }
         let interval = Self.tickInterval(busy:busy, clipboard:watchEnabled && UserDefaults.standard.bool(forKey:"watchLinks"), scheduled:scheduled)
         if interval > 1 { clock?.fireDate = Date().addingTimeInterval(interval) }
         if watchEnabled {
@@ -532,6 +533,8 @@ struct Update: Decodable {
                 speedHistory.transfers[job.id] = Array((speedHistory.transfers[job.id] ?? []).suffix(59)) + [job.speed]
             }
             let next = Array(speedHistory.rates.suffix(59)) + [speed]
+            let up = jobs.reduce(0) { $0 + ($1.state == "Active" ? ($1.uploadSpeed ?? 0) : 0) }
+            speedHistory.uploadRates = Array(speedHistory.uploadRates.suffix(59)) + [up]
             speedHistory.rates = next
         }
     }
