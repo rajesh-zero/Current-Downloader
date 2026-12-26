@@ -293,6 +293,7 @@ struct Preferences: View {
                 RatePicker(limit:$limit)
                 TorrentLimits(upload:$upload,seed:$seed,ratio:$ratio)
             }
+            Section("Media engine") { EngineControl() }
             Section("Facebook and Instagram") {
                 Toggle("Remember sign-ins on this Mac",isOn:$rememberSites)
                     .onChange(of:rememberSites) { _, _ in
@@ -851,6 +852,40 @@ struct ChromePairing: View {
                 } catch { message = "Check the extension ID and Current installation. " + error.localizedDescription }
             }
             if !message.isEmpty { Text(message).font(.caption) }
+        }
+    }
+}
+
+private struct EngineControl: View {
+    @LocalState private var busy = false
+    @LocalState private var message = "Update yt-dlp from PyPI for future media jobs. You can return to the bundled version."
+    var body: some View {
+        HStack {
+            Button("Update yt-dlp") { perform("updateEngine") }
+            Button("Use bundled version") { perform("resetEngine") }
+            if busy { ProgressView().controlSize(.small) }
+        }.disabled(busy)
+        Text(message).font(.caption)
+    }
+    func perform(_ action:String) {
+        busy = true
+        let process = transferWorker()
+        Task {
+            message = await Task.detached {
+                let input = Pipe(), output = Pipe()
+                process.standardInput = input
+                process.standardOutput = output
+                process.standardError = FileHandle.nullDevice
+                do {
+                    try process.run()
+                    sendPayload(try JSONEncoder().encode(["action":action]),to:input.fileHandleForWriting)
+                    let data = output.fileHandleForReading.readDataToEndOfFile()
+                    process.waitUntilExit()
+                    let update = try JSONDecoder().decode(Update.self,from:data)
+                    return update.error ?? update.detail ?? "No response"
+                } catch { return error.localizedDescription }
+            }.value
+            busy = false
         }
     }
 }

@@ -1120,6 +1120,7 @@ func transferWorker() -> Process {
     var env = ProcessInfo.processInfo.environment
     env["PATH"] = embedded ? tools.path + ":/usr/bin:/bin" : "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
     env["CURRENT_EXIT_WITH_APP"] = "1"
+    env["CURRENT_MEDIA_ENGINE"] = URL.applicationSupportDirectory.appending(path:"Current/MediaEngine").path
     proc.environment = env
     return proc
 }

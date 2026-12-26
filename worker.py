@@ -1565,6 +1565,81 @@ def display_error(reason):
     return reason[:700]
 
 
+def release_number(value):
+    if not re.fullmatch(r"\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?", value):
+        raise ValueError("Expected a stable yt-dlp release")
+    return tuple(map(int, value.split(".")))
+
+
+def engine_version():
+    from yt_dlp.version import __version__
+    return __version__
+
+
+def use_engine(directory):
+    pointer = directory / "active.json"
+    if not pointer.is_file():
+        return
+    try:
+        info = json.loads(pointer.read_text())
+        version = info["version"]
+        digest = info["sha256"]
+        if not re.fullmatch("[a-f0-9]{64}", digest):
+            return
+        from importlib.metadata import version as package_version
+        if release_number(version) <= release_number(package_version("yt-dlp")):
+            return
+        wheel = directory / (digest + ".whl")
+        with wheel.open("rb") as stream:
+            if hashlib.file_digest(stream,"sha256").hexdigest() == digest:
+                sys.path.insert(0,str(wheel))
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+
+
+def update_engine(directory):
+    import tempfile
+    import requests
+    from zipfile import ZipFile
+    current = engine_version()
+    with requests.get("https://pypi.org/pypi/yt-dlp/json", timeout=15, allow_redirects=False) as response:
+        response.raise_for_status()
+        info = response.json()
+    version = info["info"]["version"]
+    if release_number(version) <= release_number(current):
+        return current
+    artifact = next((a for a in info["urls"] if not a.get("yanked") and
+                     a["filename"] == f"yt_dlp-{version}-py3-none-any.whl"), None)
+    if not artifact or urlsplit(artifact["url"]).netloc != "files.pythonhosted.org" or not artifact["url"].startswith("https://"):
+        raise ValueError("No compatible yt-dlp wheel")
+    digest = artifact["digests"]["sha256"]
+    if not re.fullmatch("[a-f0-9]{64}",digest):
+        raise ValueError("Missing package digest")
+    directory.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        wheel = Path(temp) / "candidate.whl"
+        with requests.get(artifact["url"],stream=True,timeout=30,allow_redirects=False) as response, wheel.open("xb") as out:
+            response.raise_for_status()
+            for block in response.iter_content(65536):
+                if out.tell()+len(block)>32*1024**2:
+                    raise ValueError("Package too large")
+                out.write(block)
+        if hashlib.sha256(wheel.read_bytes()).hexdigest() != digest:
+            raise ValueError("Package digest mismatch")
+        with ZipFile(wheel) as archive:
+            if not all(n.startswith(("yt_dlp/",f"yt_dlp-{version}.dist-info/")) for n in archive.namelist()):
+                raise ValueError("Unexpected package contents")
+        test = "import sys;sys.path.insert(0,sys.argv[1]);import yt_dlp;from yt_dlp.version import __version__;print(__version__)"
+        actual = subprocess.check_output([sys.executable,"-IB","-c",test,str(wheel)],text=True,timeout=20).strip()
+        if release_number(actual) != release_number(version):
+            raise ValueError("Incompatible release")
+        wheel.replace(directory / (digest+".whl"))
+        pointer = Path(temp) / "active.json"
+        pointer.write_text(json.dumps(dict(version=version,sha256=digest)))
+        pointer.replace(directory/"active.json")
+    return version
+
+
 if __name__ == '__main__':
     os.umask(0o077)
     try:
@@ -1576,6 +1651,17 @@ if __name__ == '__main__':
                     time.sleep(2)
                 os.kill(os.getpid(), signal.SIGTERM)
             threading.Thread(target=monitor, daemon=True).start()
+        if os.environ.get("CURRENT_MEDIA_ENGINE") and (job.get("kind")=="Media" or job.get("action")):
+            engine = Path(os.environ["CURRENT_MEDIA_ENGINE"])
+            action = job.get("action")
+            if action == "resetEngine":
+                (engine/"active.json").unlink(missing_ok=True)
+                emit(detail="Bundled yt-dlp " + engine_version())
+                sys.exit(0)
+            use_engine(engine)
+            if action == "updateEngine":
+                emit(detail="yt-dlp " + update_engine(engine))
+                sys.exit(0)
         if job.get('action') == 'playlist':
             inspect_playlist(job['url'])
             sys.exit(0)
