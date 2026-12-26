@@ -1093,7 +1093,25 @@ class HLSLog:
         pass
 
 
+class ExpiredMedia(Exception):
+    pass
+
+
 def media(job, stage):
+    try:
+        return media_attempt(job, stage, True)
+    except ExpiredMedia:
+        import tempfile
+        emit(detail="Refreshing media from the original page…", speed=0)
+        # Never combine partial fragments from different presentations.
+        with tempfile.TemporaryDirectory(dir=stage) as fresh:
+            file, name = media_attempt(job, Path(fresh), False)
+            destination = stage / name
+            file.replace(destination)
+            return destination, name
+
+
+def media_attempt(job, stage, allow_refresh):
     if job.get('recordSeconds') is not None:
         return record_stream(job, stage)
     import yt_dlp
@@ -1143,7 +1161,9 @@ def media(job, stage):
     options['post_hooks'] = [paths.append]
     watch_page = media_rule(source).get('preferDirect', False)
     log = HLSLog()
-    if watch_page or urlsplit(source).path.lower().endswith('.m3u8'):
+    suffix = Path(urlsplit(source).path).suffix.lower()
+    page_source = watch_page or suffix in ("", ".html", ".htm", ".php", ".aspx")
+    if page_source or suffix in (".m3u8", ".mpd"):
         # Never publish a file with gaps when a signed segment becomes unavailable.
         options.update(logger=log, skip_unavailable_fragments=False, fragment_retries=2)
     with yt_dlp.YoutubeDL(options) as ydl:
@@ -1152,7 +1172,9 @@ def media(job, stage):
             ydl.download([source])
         except yt_dlp.utils.DownloadError as error:
             if log.status:
-                if watch_page:
+                if allow_refresh and page_source and not job.get("visibleVideo") and log.status in ("403","410"):
+                    raise ExpiredMedia() from error
+                if page_source:
                     raise ValueError(f'The server refused this media (HTTP {log.status}). Retry to refresh '
                                      'the stream from the page or select another quality.') from error
                 raise ValueError(f'The server refused or removed part of this stream (HTTP {log.status}). '

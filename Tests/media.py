@@ -168,3 +168,22 @@ with tempfile.TemporaryDirectory() as tmp:
     server.shutdown()
     server.server_close()
     print('HLS inspection, exact video height and audio-only download passed')
+
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import worker
+with tempfile.TemporaryDirectory() as tmp:
+    calls=[]
+    def attempt(job, stage, allow):
+        calls.append(allow)
+        if allow:
+            (stage/"sample.part").write_bytes(b"old")
+            raise worker.ExpiredMedia()
+        assert not (stage/"sample.part").exists()
+        file=stage/"sample.mp4"
+        file.write_bytes(b"new")
+        return file,file.name
+    with patch.object(worker,"media_attempt",attempt):
+        file,name=worker.media({},Path(tmp))
+    assert calls==[True,False] and file.read_bytes()==b"new"
+print("Single media re-extraction without mixing partial files passed")
