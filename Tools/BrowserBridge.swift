@@ -36,4 +36,25 @@ if request["type"] == "status" {
     }
     reply(["ok":true,"count":values["count"] ?? 0,"speed":values["speed"] ?? 0])
 }
+if request["type"] == "offer", let raw = request["url"], raw.utf8.count < 32768,
+   let url = URL(string:raw), ["http","https"].contains(url.scheme),
+   url.user == nil, url.password == nil, url.host != nil,
+   let executable = Bundle.main.executableURL {
+    let app = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    guard app.pathExtension == "app", Bundle(url:app)?.bundleIdentifier == "local.current.transfers" else { reply(["ok":false]) }
+    let token = UUID().uuidString
+    var components = URLComponents(string:"currentdl://add")!
+    components.queryItems = [.init(name:"url",value:raw),.init(name:"title",value:request["name"]),
+                             .init(name:"handoff",value:token)]
+    guard let offer = components.url else { reply(["ok":false]) }
+    let center = DistributedNotificationCenter.default()
+    let observer = center.addObserver(forName:.init("local.current.accepted"),object:token,queue:.main) { _ in
+        reply(["ok":true])
+    }
+    NSWorkspace.shared.open([offer],withApplicationAt:app,configuration:.init()) { _,error in
+        if error != nil { reply(["ok":false]) }
+    }
+    RunLoop.main.run(until:Date().addingTimeInterval(8))
+    center.removeObserver(observer)
+}
 reply(["ok":false])

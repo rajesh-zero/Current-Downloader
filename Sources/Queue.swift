@@ -666,7 +666,14 @@ struct Update: Decodable {
             }
             return
         }
-        if mediaRequests.count < 20, let job = Self.incoming(url) { mediaRequests.append(job) }
+        if mediaRequests.count < 20, let job = Self.incoming(url) {
+            mediaRequests.append(job)
+            if url.scheme == "currentdl", let token = URLComponents(url:url,resolvingAgainstBaseURL:false)?
+                .queryItems?.first(where: { $0.name == "handoff" })?.value, UUID(uuidString:token) != nil {
+                DistributedNotificationCenter.default().postNotificationName(.init("local.current.accepted"),
+                    object:token,userInfo:nil,deliverImmediately:true)
+            }
+        }
     }
 
     init(history: URL = URL.applicationSupportDirectory.appending(path: "Current/queue.json"), monitor: Bool = true, recover:Bool? = nil) {

@@ -824,7 +824,7 @@ struct ChromePairing: View {
 
     var body: some View {
         DisclosureGroup("Connect Chrome") {
-            Text("Paste the ID for Send to Current from chrome://extensions. Only pair your trusted extension. It can read the number of active transfers and combined speed.").font(.caption)
+            Text("Paste the ID for Send to Current from chrome://extensions. Only pair your trusted extension. It can send download links for review and read the number of active transfers and combined speed.").font(.caption)
             TextField("Extension ID",text:$input).onAppear { input = paired }
             Button(paired.isEmpty ? "Connect" : "Disconnect") {
                 let fm = FileManager.default

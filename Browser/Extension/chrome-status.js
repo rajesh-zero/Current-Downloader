@@ -31,3 +31,16 @@
   };
   refresh();
 })();
+
+(async () => {
+  const access = {permissions:["downloads","nativeMessaging"]};
+  const box = document.querySelector("#takeOver");
+  box.checked = await chrome.permissions.contains(access) &&
+                !!(await chrome.storage.local.get("takeOver")).takeOver;
+  box.onchange = async () => {
+    if (box.checked) box.checked = await chrome.permissions.request(access);
+    await chrome.storage.local.set({takeOver:box.checked});
+    if (!box.checked) await chrome.permissions.remove({permissions:["downloads"]});
+    location.reload();
+  };
+})();

@@ -166,6 +166,9 @@
   let gestureUntil = 0;
   document.addEventListener("click", event => {
     if (event.isTrusted) gestureUntil = 0;
+    if (enabled() && event.isTrusted && event.shiftKey && chrome.runtime?.sendMessage) {
+      chrome.runtime.sendMessage({type:"currentBypass"}).catch(()=>{});
+    }
     if (!enabled() || event.defaultPrevented || event.button !== 0 ||
         event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     const path = event.composedPath();

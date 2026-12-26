@@ -14,7 +14,7 @@ icons = out / "Current.iconset"
 icons.mkdir(exist_ok=True)
 subprocess.run(["swift", "Tools/Icon.swift", icons], cwd=root, check=True)
 manifest = json.loads((src / "manifest.json").read_text())
-manifest["optional_permissions"] = ["nativeMessaging"]
+manifest["optional_permissions"] = ["nativeMessaging","downloads"]
 manifest["icons"] = {str(n): f"icon{n}.png" for n in (16,32,48,128)}
 manifest["action"]["default_icon"] = manifest["icons"]
 archive = out / f"Send-to-Current-{manifest['version']}-Chrome.zip"
@@ -24,10 +24,13 @@ with ZipFile(archive, "w", compression=ZIP_DEFLATED) as package:
 <div id="activity" role="status"></div>
 <details hidden id="pairing"><summary>Mac connection</summary>
 <p>In Current Settings → Browser integration, pair this extension ID to see live transfer totals.</p>
-<code id="extensionID"></code><p><button id="connect">Connect to Current</button></p></details>
+<code id="extensionID"></code><p><button id="connect">Connect to Current</button></p>
+<label><input type="checkbox" id="takeOver"> Hand off browser downloads on sites with capture enabled</label>
+<p>Chrome pauses eligible downloads. Once Current opens the review, Chrome cancels its copy. If Current cannot accept it, Chrome resumes.</p></details>
 <script src="chrome-status.js"></script>""")
     package.writestr("popup.html", popup)
-    for name in ("chrome-status.js", "popup.js", "video.js", "background.js", "media-rules.js"):
+    package.writestr("background.js", (src/"background.js").read_text()+"\n"+(src/"chrome-downloads.js").read_text())
+    for name in ("chrome-status.js", "popup.js", "video.js", "media-rules.js"):
         package.write(src/name, name)
     for n, name in manifest["icons"].items():
         subprocess.run(["sips", "-z", n, n, icons/"icon_128x128.png", "--out", out/name],

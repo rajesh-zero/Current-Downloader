@@ -15,6 +15,7 @@ for path in Path('.build').rglob('*.app/Contents/Info.plist'):
 PYTEST
 for file in Browser/Extension/*.js; do node --check "$file"; done
 node Tests/extension.js
+node Tests/chrome-downloads.js
 bash Tests/smoke.sh
 bash Tests/ui.sh
 bash Tests/menu-lifetime.sh
