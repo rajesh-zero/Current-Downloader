@@ -253,7 +253,14 @@ struct Update: Decodable {
         historyEncrypted = database.encrypted
     }
 
-    @Published var sleepAfterQueue = false
+    @Published var sleepAfterQueue = false { didSet { if sleepAfterQueue { shutdownDialog = false } } }
+    @Published var shutdownDialog = false { didSet { if shutdownDialog { sleepAfterQueue = false } } }
+    static func shutdownRequest() -> NSAppleEventDescriptor {
+        var system = ProcessSerialNumber(highLongOfPSN:0,lowLongOfPSN:UInt32(kSystemProcess))
+        let target = NSAppleEventDescriptor(descriptorType:DescType(typeProcessSerialNumber),bytes:&system,length:MemoryLayout.size(ofValue:system))
+        return NSAppleEventDescriptor(eventClass:AEEventClass(kCoreEventClass),eventID:AEEventID(kAEShowShutdownDialog),
+            targetDescriptor:target,returnID:AEReturnID(kAutoGenerateReturnID),transactionID:AETransactionID(kAnyTransactionID))
+    }
     private var stopping = false
     static func shortcutArguments(_ name:String, file:URL) -> [String]? {
         let clean = name.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -280,7 +287,14 @@ struct Update: Decodable {
         } else { sleepIfDone() }
     }
     private func sleepIfDone() {
-        guard sleepAfterQueue, !stopping, !jobs.contains(where: { $0.running }) else { return }
+        guard !stopping, !jobs.contains(where: { $0.running }) else { return }
+        if shutdownDialog {
+            shutdownDialog = false
+            do { _ = try Self.shutdownRequest().sendEvent(options:.noReply,timeout:2) }
+            catch { warning = error.localizedDescription }
+            return
+        }
+        guard sleepAfterQueue else { return }
         sleepAfterQueue = false
         let proc = Process()
         proc.executableURL = URL(filePath:"/usr/bin/pmset")

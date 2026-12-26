@@ -18,4 +18,5 @@
 </dict></array>
 <key>CFBundleIconFile</key><string>Current</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>Show the macOS shutdown confirmation when you choose this queue action.</string>
 </dict></plist>

@@ -9,6 +9,11 @@ import SwiftUI
         store.jobs = ["Active","Completed","Failed","Paused"].map {
             Job(url:"",kind:"File",quality:"Best",folder:temp.path,name:"Example.mp4",state:$0,done:10,total:20)
         }
+        store.sleepAfterQueue = true
+        store.shutdownDialog = true
+        precondition(!store.sleepAfterQueue && store.shutdownDialog)
+        precondition(QueueStore.shutdownRequest().eventID == AEEventID(kAEShowShutdownDialog))
+        store.shutdownDialog = false
         let totals = TransferTotals(store.jobs)
         precondition(totals.complete == 1 && totals.failed == 1 && totals.received == 40 && totals.sent == 0)
         let swarmTest = QueueStore(history:temp.appending(path:"swarm.json"), monitor:false)

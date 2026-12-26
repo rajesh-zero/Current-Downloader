@@ -48,6 +48,7 @@ struct QueueActions: View {
             }
         }
         Toggle("Sleep Mac After Queue Finishes Once",isOn:$store.sleepAfterQueue)
+        Toggle("Show Shut Down Dialog After Queue Finishes Once",isOn:$store.shutdownDialog)
         Button("Pause All", systemImage:"pause.fill") { store.pauseAll() }
             .disabled(!store.jobs.contains(where: { $0.running }))
         Button("Resume All", systemImage:"play.fill") { store.resumeAll() }
@@ -235,6 +236,7 @@ struct Preferences: View {
                 TransferStatistics(store:store,history:store.speedHistory)
             }
             Section("Downloads") {
+                LoginSettings()
                 HStack {
                     Label(QueueStore.destination,systemImage:"folder").lineLimit(1).truncationMode(.middle)
                     Spacer()
