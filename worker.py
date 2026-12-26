@@ -313,7 +313,65 @@ def connection_target(current, maximum, rate, previous, limit, response_times):
     return min(maximum, current + 1)
 
 
+def renewed_link(page, original):
+    """Find one unambiguous replacement on a user-approved HTTPS page."""
+    import requests
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    old = urlsplit(original)
+    source = urlsplit(page)
+    if (old.scheme != "https" or not old.query or source.scheme != "https" or
+            not source.hostname or source.username is not None or old.username is not None):
+        return None
+    choices = set()
+
+    class Links(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag != "a":
+                return
+            href = dict(attrs).get("href")
+            if not href:
+                return
+            candidate = urlsplit(urljoin(page, href))
+            if (candidate.scheme == old.scheme and candidate.netloc == old.netloc and
+                    candidate.path == old.path and candidate.query and candidate.query != old.query):
+                choices.add(candidate._replace(fragment="").geturl())
+
+    with requests.get(page,timeout=10,stream=True,allow_redirects=False) as response:
+        if response.status_code != 200 or not is_page(response):
+            return None
+        parser = Links()
+        remaining = 2**20
+        for chunk in response.iter_content(65536):
+            remaining -= len(chunk)
+            if remaining < 0:
+                return None
+            parser.feed(chunk.decode("utf8","replace"))
+        parser.close()
+    return next(iter(choices)) if len(choices)==1 else None
+
+
 def direct(job, stage):
+    import requests
+    try:
+        return direct_attempt(job, stage)
+    except requests.HTTPError as error:
+        if not job.get("refreshPage") or error.response is None or error.response.status_code not in (401,403,410):
+            raise
+        emit(detail="Checking the original page for a fresh link…")
+        try:
+            fresh = renewed_link(job["refreshPage"], job["url"])
+        except (ValueError, requests.RequestException):
+            fresh = None
+        if not fresh:
+            raise ValueError("No matching fresh link found. Update the download link and retry.") from None
+        job["url"] = fresh
+        emit(refreshedURL=fresh)
+        # Reprobe all validators. The existing range checks govern resume.
+        return direct_attempt(job, stage)
+
+
+def direct_attempt(job, stage):
     import requests
     url = job['url']
     name = unquote(urlsplit(url).path.split('/')[-1])
@@ -423,7 +481,7 @@ def direct(job, stage):
         try:
             with fetch(url, headers={**headers, 'Range': 'bytes=0-0'},
                               stream=True, timeout=20) as probe:
-                if probe.status_code in transient:
+                if probe.status_code in transient or (job.get("refreshPage") and probe.status_code in (401,403,410)):
                     probe.raise_for_status()
                 if probe.ok and is_page(probe):
                     raise MediaPage()

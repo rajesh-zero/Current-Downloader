@@ -547,6 +547,7 @@ let audioQualities = ["Audio", "MP3", "M4A", "FLAC", "WAV", "Opus"]
 struct AddView: View {
     @Environment(\.dismiss) var dismiss
     @LocalState var kind: String
+    @LocalState var refreshPage = ""
     @LocalState var source = ""
     @LocalState private var tabTitle: String?
     @LocalState private var saveName = ""
@@ -908,6 +909,12 @@ struct AddView: View {
                             Text(interval == nil ? "End must be later than start." : "Downloads the full source, then exports the selected clip.").font(.caption)
                         }
                     }
+                    if kind == "File", link.hasPrefix("https://"), link.contains("?") {
+                        TextField("Refresh expired link from HTTPS page (optional)",text:$refreshPage)
+                        if !refreshPage.isEmpty {
+                            Text("On expiry, Current checks this page once for the same file with a fresh query. The page address is saved with the job.").font(.caption)
+                        }
+                    }
                     Picker("Queue",selection:$lane) {
                         ForEach(QueueStore.lanes,id:\.self) { Text($0) }
                     }
@@ -957,6 +964,9 @@ struct AddView: View {
                     var job = Job(url:link, kind:kind, quality:quality, folder:destination.path,
                                   name:inspector.torrent?.title ?? inspector.info?.title ?? name,
                                   videoFormat: kind == "Media" && !audioOnly ? videoFormat : nil)
+                    if kind == "File", link.contains("?"), link.hasPrefix("https://"),
+                       let page = URL(string:refreshPage), page.scheme == "https", page.host != nil,
+                       page.user == nil, page.password == nil { job.refreshPage = page.absoluteString }
                     if kind == "Media", !audioOnly, videoFormat != "original",
                        let available = inspector.info?.subtitles {
                         job.subtitleTracks = available.filter { selectedTracks.contains($0) }

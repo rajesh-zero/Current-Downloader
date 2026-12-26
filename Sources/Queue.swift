@@ -90,6 +90,7 @@ struct Job: Codable, Identifiable, Equatable {
     var audioKbps:Int?
     var audioArtwork:Bool?
     // Keep finished links separate from active queue matching and clipboard detection.
+    var refreshPage: String?
     var completedSource: String?
     var downloadLink: String? {
         let link = completedSource ?? url
@@ -167,6 +168,7 @@ struct Job: Codable, Identifiable, Equatable {
 }
 
 struct Update: Decodable {
+    var refreshedURL: String?
     var name, error, detail, path: String?
     var mediaPage, direct, paused: Bool?
     var swarm: Swarm?
@@ -1039,7 +1041,11 @@ struct Update: Decodable {
     private func apply(_ event: Update, _ id: String) {
         guard let i = jobs.firstIndex(where: {$0.id == id}) else { return }
         var j = jobs[i]
+        if let fresh = event.refreshedURL, j.refreshPage != nil {
+            j.url = fresh
+        }
         if let path = event.path {
+            j.refreshPage = nil
             j.path = path
             j.outputIdentity = Job.identity(URL(filePath:path))
             j.bookmark = try? URL(filePath:path).bookmarkData()
