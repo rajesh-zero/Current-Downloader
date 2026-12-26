@@ -75,3 +75,11 @@ second = next(chunks)
 assert second.obj is first.obj and bytes(second) == b"efgh"
 assert bytes(next(chunks)) == b"ij" and next(chunks, None) is None
 print("Native HTTPS buffer reuse and final short read passed")
+from worker import range_budget
+with tempfile.TemporaryDirectory() as root:
+    path = Path(root)/"connections"
+    with patch.dict(os.environ,CURRENT_CONNECTIONS=str(path)):
+        for value, expected in [("3",3),("0",1),("16",8),("invalid",8)]:
+            path.write_text(value)
+            assert range_budget(8) == expected
+print("Live global range budget and per-file maximum passed")

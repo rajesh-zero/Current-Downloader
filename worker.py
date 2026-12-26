@@ -208,6 +208,16 @@ class NativeResponse:
             raise requests.exceptions.ChunkedEncodingError('Interrupted HTTPS response')
 
 
+def range_budget(maximum):
+    path = os.environ.get("CURRENT_CONNECTIONS")
+    if path:
+        try:
+            return max(1, min(maximum, int(Path(path).read_text())))
+        except (ValueError, OSError):
+            pass
+    return maximum
+
+
 def connection_target(current, maximum, rate, previous, limit, response_times):
     # A persistently slow origin can still benefit from parallelism. Back off
     # when latency rises sharply without a corresponding throughput gain.
@@ -545,10 +555,16 @@ def direct(job, stage):
     with futures.ThreadPoolExecutor(maximum) as pool:
         live = set()
         try:
+            refresh_budget = 0
             while pending or live:
-                while pending and len(live) < capacity:
+                now = time.monotonic()
+                if now >= refresh_budget:
+                    budget = range_budget(maximum)
+                    refresh_budget = now + .5
+                target = min(capacity, budget)
+                while pending and len(live) < target:
                     live.add(pool.submit(retry, pending.popleft()))
-                if live and not pending and len(live) < capacity and not limit and not throttled.is_set():
+                if live and not pending and len(live) < target and not limit and not throttled.is_set():
                     extra = divide_tail()
                     if extra is not None:
                         emit(detail='Sharing an unfinished range • resumable')
@@ -572,7 +588,7 @@ def direct(job, stage):
                         timings = list(response_times)
                     capacity = connection_target(capacity, maximum, rate, previous_rate, limit, timings)
                     last_sample, last_done, previous_rate = now, done, rate
-                    emit(detail=f'{capacity} target connections • resumable', suggestedConnections=capacity if not limit else None)
+                    emit(detail=f'{min(capacity,budget)} target connections • resumable', suggestedConnections=capacity if not limit and budget == maximum else None)
         finally:
             stopping.set()
     with checkpoint:

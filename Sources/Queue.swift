@@ -207,7 +207,17 @@ struct Update: Decodable {
         didSet { UserDefaults.standard.set(globalLimit,forKey:"globalKiB"); distributeRate() }
     }
     private var rateFile: URL { history.deletingLastPathComponent().appending(path:"share.bps") }
+    static func connectionShare(files:Int, budget:Int) -> Int {
+        max(1,min(16,min(128,max(12,budget)) / max(1,files)))
+    }
+    private var connectionFile:URL { history.deletingLastPathComponent().appending(path:"connections.max") }
+
     func distributeRate() {
+        let files = active.values.filter { $0.environment?["CURRENT_CONNECTIONS"] != nil }.count
+        let budget = UserDefaults.standard.object(forKey:"connectionBudget") as? Int ?? 24
+        let connections = Self.connectionShare(files:files,budget:budget)
+        do { try Data(String(connections).utf8).write(to:connectionFile,options:.atomic) }
+        catch { warning = error.localizedDescription }
         let share = max(0,min(globalLimit,1_000_000)) * 1024 / max(1,active.count)
         do { try Data(String(share).utf8).write(to:rateFile,options:.atomic) }
         catch { warning = error.localizedDescription }
@@ -981,6 +991,7 @@ struct Update: Decodable {
             proc.environment?["CURRENT_HTTP"] = Bundle.main.executableURL?.deletingLastPathComponent().appending(path:"CurrentHTTP").path
         }
         proc.environment?["CURRENT_SHARE"] = rateFile.path
+        if job.kind == "File" { proc.environment?["CURRENT_CONNECTIONS"] = connectionFile.path }
         proc.standardInput = input
         proc.standardOutput = output
         proc.standardError = FileHandle.nullDevice

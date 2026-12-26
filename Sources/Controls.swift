@@ -203,6 +203,7 @@ struct Preferences: View {
     @AppStorage("syncFolder") var syncFolder = ""
     @AppStorage("phoneInbox") var phoneInbox = ""
     @AppStorage("watchTorrents") var watchPath = ""
+    @AppStorage("connectionBudget") var connectionBudget = 24
     @AppStorage("connectionCount") var connections = 4
     @AppStorage("limitKiB") var limit = 0
     @AppStorage("preferredVideoFormat") var format = "mp4"
@@ -285,6 +286,8 @@ struct Preferences: View {
             Section("Transfer defaults") {
                 Stepper("Concurrent jobs   \(store.maxConcurrent)",value:$store.maxConcurrent,in:1...12)
                 Stepper("Maximum connections per file   \(connections)",value:$connections,in:1...16)
+                Stepper("Shared HTTP connection target   \(connectionBudget)",value:$connectionBudget,in:12...128)
+                    .onChange(of:connectionBudget) { _,_ in store.distributeRate() }
                 Toggle("Use macOS HTTPS for files (HTTP/2 and HTTP/3 when available)",isOn:$nativeHTTP)
                 RatePicker(limit:$store.globalLimit,title:"Shared download limit")
                 RatePicker(limit:$limit)
