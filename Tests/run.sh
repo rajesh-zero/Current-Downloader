@@ -16,6 +16,7 @@ PYTEST
 for file in Browser/Extension/*.js; do node --check "$file"; done
 node Tests/extension.js
 node Tests/chrome-downloads.js
+node Tests/popup.js
 bash Tests/smoke.sh
 bash Tests/ui.sh
 bash Tests/menu-lifetime.sh

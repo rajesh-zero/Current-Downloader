@@ -33,11 +33,24 @@ function route(a, url, title) {
       return chrome.storage.local.set({captureTypes:types});
     };
   }
-  const [{result}] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:() =>
-    Array.from(document.querySelectorAll("video,audio,source,a[href]"), el =>
+  const [{result}] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => {
+    const players = Array.from(document.querySelectorAll("video")).flatMap((video,i)=>{
+      if (video.mediaKeys) return [];
+      const label = ["Video "+(i+1),video.getAttribute("aria-label") || video.title,
+        video.videoHeight && video.videoHeight+"p"].filter(Boolean).join(" · ");
+      const src = video.currentSrc || video.src;
+      const article = video.closest('article,[role="article"]');
+      const permalink = article && Array.from(article.querySelectorAll("a[href]")).find(a=>
+        a.origin===location.origin && /\/(?:reels?|videos|posts|p)\//.test(a.pathname));
+      const url = permalink?.href || src;
+      return /^https?:/.test(url) ? [[url,label]] : [];
+    });
+    const links =
+    Array.from(document.querySelectorAll("audio,source,a[href]"), el =>
       [el.currentSrc || el.src || el.href,el.textContent.trim().slice(0,120)])
-      .filter(([url])=>/^(https?:\/\/|magnet:\?)/.test(url)).slice(0,1000)
-  });
+      .filter(([url])=>/^(https?:\/\/|magnet:\?)/.test(url)).slice(0,1000);
+    return {players,links};
+  }});
   const input = document.querySelector("input[type=search]");
   function render() {
     const list = document.querySelector("#links");
@@ -45,7 +58,9 @@ function route(a, url, title) {
     const batch = document.querySelector("#batch");
     let href = "currentdl://batch?";
     let count = 0, eligible = 0;
-    for (const [url,label] of new Map(result)) {
+    const videos = new Map(result.players);
+    const items = new Map([...result.players,...result.links.filter(([url])=>!videos.has(url))]);
+    for (const [url,label] of items) {
       if (!(url+" "+label).toLowerCase().includes(input.value.toLowerCase())) continue;
       const parsed = new URL(url);
       if (/^https?:$/.test(parsed.protocol) && !parsed.username && !parsed.password &&
@@ -58,6 +73,7 @@ function route(a, url, title) {
       if (list.childElementCount >= 60) continue;
       const a = document.createElement("a");
       route(a,url,tab.title);
+      if (videos.has(url)) a.href += "&mode=media";
       a.textContent = label || url.split("?")[0].split("/").pop() || url;
       list.append(a);
     }
