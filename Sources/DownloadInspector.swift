@@ -267,6 +267,21 @@ struct DownloadInspector: View {
         if let swarm = job.swarm, let cells = swarm.pieceCells, !cells.isEmpty {
             TorrentPieceGrid(cells:cells,swarm:swarm,active:job.state == "Active")
         }
+        if let files = job.swarm?.torrentEntries, let done = job.swarm?.fileDone, files.count == done.count {
+            DisclosureGroup("Selected files (\(files.count))") {
+                LazyVStack(spacing:7) {
+                    ForEach(files.indices,id:\.self) { index in
+                        let file = files[index]
+                        HStack(spacing:12) {
+                            Text(file.name).lineLimit(1).truncationMode(.middle).help(file.name)
+                            Spacer()
+                            Text(bytes(done[index])+" / "+bytes(file.size)).monospacedDigit()
+                            ProgressView(value:file.size == 0 ? 1 : Double(done[index])/Double(file.size)).frame(width:92)
+                        }.font(.caption)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private var connections: some View {

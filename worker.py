@@ -1401,6 +1401,7 @@ def torrent(job, stage, session=None):
     shared = SharedRate(job)
     next_report = 0
     previous_blocks = None
+    previous_files = None
     seed_checked = using_seed = announced = False
     while True:
         if shared.file:
@@ -1453,6 +1454,13 @@ def torrent(job, stage, session=None):
         snapshot = {}
         if report:
             pieces = s.pieces
+            progress_bytes = handle.file_progress()
+            file_done = [min(f["size"], max(0, progress_bytes[f["id"]])) for f in wanted]
+            if previous_files is None:
+                snapshot["torrentEntries"] = wanted
+            if file_done != previous_files:
+                snapshot["fileDone"] = file_done
+                previous_files = file_done
             availability = handle.piece_availability()
             next_report = time.monotonic() + (0.65 if len(pieces) <= 100000 else 2)
             blocks = piece_map(pieces, availability, handle.get_download_queue())

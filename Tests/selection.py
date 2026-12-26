@@ -97,13 +97,20 @@ with tempfile.TemporaryDirectory() as tmp:
     import worker
     seen = []
     grids = []
+    file_bytes = []
     def observe(**event):
         seen.extend(event.get("peerRates",[]))
+        if "torrentEntries" in event:
+            assert event["torrentEntries"] == [chosen]
+        if "fileDone" in event:
+            assert len(event["fileDone"]) == 1
+            file_bytes.extend(event["fileDone"])
         if "pieceCounts" in event:
             grids.append(event["pieceCounts"])
     job["limitKiB"] = 256
     with patch.object(worker,"emit",observe):
         result, name = torrent(job,stage,client)
+    assert file_bytes and max(file_bytes)<=chosen["size"]
     assert grids and all(len(grid) % 4 == 0 and sum(grid) > 0 for grid in grids)
     assert any(row["ip"] == "127.0.0.1" and row["port"] == seed.listen_port() for row in seen), seen
     print("Live peer IP and port match the local seeder")

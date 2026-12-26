@@ -34,6 +34,12 @@ struct PieceCell: Codable, Equatable {
     var total: Int { verified + available + missing + (downloading ?? 0) }
 }
 
+struct PayloadFile: Codable, Equatable, Identifiable {
+    let id: Int
+    let name: String
+    let size: Int
+}
+
 struct Swarm: Codable, Equatable {
     let peers, seeds, known, trackers, verified, uploaded: Int
     let health: String
@@ -41,6 +47,8 @@ struct Swarm: Codable, Equatable {
     var pieceCells: [PieceCell]?
     var pieceLength, torrentBytes: Int?
     let preview: String?
+    var torrentEntries: [PayloadFile]?
+    var fileDone: [Int]?
 }
 
 struct Job: Codable, Identifiable, Equatable {
@@ -168,6 +176,8 @@ struct Job: Codable, Identifiable, Equatable {
 }
 
 struct Update: Decodable {
+    var torrentEntries: [PayloadFile]?
+    var fileDone: [Int]?
     var refreshedURL: String?
     var name, error, detail, path: String?
     var mediaPage, direct, paused: Bool?
@@ -184,6 +194,8 @@ struct Update: Decodable {
     // Worker messages omit unchanged grids. Keep the existing history schema.
     func resolvedSwarm(previous: Swarm?) -> Swarm? {
         guard var current = swarm else { return previous }
+        current.torrentEntries = torrentEntries ?? previous?.torrentEntries
+        current.fileDone = fileDone ?? previous?.fileDone
         if let counts = pieceCounts, counts.count <= 4000, counts.count.isMultiple(of: 4) {
             current.pieceCells = stride(from:0, to:counts.count, by:4).map { i in
                 PieceCell(verified:counts[i], available:counts[i+1], missing:counts[i+2], downloading:counts[i+3])
