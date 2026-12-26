@@ -145,3 +145,22 @@ console.log("Scripted download button and bypass passed");
   assert(click(signed));
   console.log("Firefox default capture, signed filenames, filters and opt-outs passed");
 })();
+
+{
+  const listeners = {};
+  let changed;
+  const chrome = {storage:{local:{get:()=>({})},onChanged:{addListener:f=>changed=f}}};
+  const doc = {...document,addEventListener:(name,fn)=>listeners[name]=fn};
+  const activation = {isActive:true};
+  vm.runInNewContext(overlay,{document:doc,location,window:{navigator:{userActivation:activation},addEventListener(){}},chrome,HTMLAnchorElement:Link,URL});
+  changed({captureAll:{newValue:true}},"local");
+  const link = new Link("https://sample.test/file.zip");
+  link.hasAttribute = name=>name==="download";
+  const trigger = shiftKey=>listeners.click({isTrusted:true,button:0,shiftKey,composedPath:()=>[{matches:()=>true}]});
+  const generated=()=>{let intercepted=false;listeners.click({button:0,isTrusted:false,composedPath:()=>[link],preventDefault:()=>intercepted=true});return intercepted};
+  assert(!generated());
+  trigger(true);assert(!generated());
+  trigger(false);assert(generated());assert(!generated());
+  activation.isActive=false;trigger(false);assert(!generated());
+  console.log("One generated download per active button gesture and Shift bypass passed");
+}

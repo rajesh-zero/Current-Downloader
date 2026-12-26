@@ -161,11 +161,21 @@
     }
   });
   document.addEventListener("pointerdown", () => { if (enabled()) refreshTitle(); }, true);
+  // Some sites create an <a download> inside a button's click handler.
+  // Allow a single generated link during a real, unmodified user gesture.
+  let gestureUntil = 0;
   document.addEventListener("click", event => {
-    if (!enabled() || !event.isTrusted || event.defaultPrevented || event.button !== 0 ||
+    if (event.isTrusted) gestureUntil = 0;
+    if (!enabled() || event.defaultPrevented || event.button !== 0 ||
         event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     const path = event.composedPath();
     const link = path.find(el => el instanceof HTMLAnchorElement);
+    if (!event.isTrusted) {
+      if (!link?.hasAttribute("download") || Date.now() >= gestureUntil ||
+          !window.navigator?.userActivation?.isActive) return;
+    } else if (!link && path.some(el => el.matches?.('button,[role="button"]'))) {
+      gestureUntil = Date.now() + 1000;
+    }
     const trigger = path.find(el => el.dataset?.downloadUrl && el.matches?.('button,[role="button"],a'));
     const target = link?.href || trigger?.dataset.downloadUrl;
     if (!target || target.length >= 32768) return;
@@ -191,6 +201,7 @@
       Object.keys(groups).find(k => groups[k].test(name)) ||
       ((link?.hasAttribute("download") || !!trigger || attachment) ? "attachments" : null);
     if (!type || !wants(type)) return;
+    gestureUntil = 0;
     event.preventDefault();
     send(url.href);
   },true);
