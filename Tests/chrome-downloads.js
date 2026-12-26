@@ -19,7 +19,7 @@ const chrome = {
     pause:async()=>actions.push("pause"),cancel:async()=>actions.push("cancel"),resume:async()=>actions.push("resume")}
 };
 const ctx={chrome,URL};
-vm.runInNewContext(fs.readFileSync("Browser/Extension/chrome-downloads.js","utf8"),ctx);
+vm.runInNewContext(fs.readFileSync("Browser/Chrome/chrome-downloads.js","utf8"),ctx);
 (async()=>{
   for (accept of [true,false,null]) {
     await ctx.offerDownload(item).catch(()=>{});

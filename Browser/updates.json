@@ -1,0 +1,13 @@
+{
+  "addons": {
+    "current@local.transfers": {
+      "updates": [
+        {
+          "version": "0.9.24",
+          "update_link": "https://github.com/rajesh-zero/Current-Downloader/releases/download/firefox-v0.9.24/Send-to-Current-0.9.24.xpi",
+          "update_hash": "sha256:8fab998ed1bd72c23cf834a0d763752e1135ec8db6b93b5cec657070808785b5"
+        }
+      ]
+    }
+  }
+}

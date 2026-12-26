@@ -29,8 +29,9 @@ with ZipFile(archive, "w", compression=ZIP_DEFLATED) as package:
 <p>Chrome pauses eligible downloads. Once Current opens the review, Chrome cancels its copy. If Current cannot accept it, Chrome resumes.</p></details>
 <script src="chrome-status.js"></script>""")
     package.writestr("popup.html", popup)
-    package.writestr("background.js", (src/"background.js").read_text()+"\n"+(src/"chrome-downloads.js").read_text())
-    for name in ("chrome-status.js", "popup.js", "video.js", "media-rules.js"):
+    package.writestr("background.js", (src/"background.js").read_text()+"\n"+(root/"Browser/Chrome/chrome-downloads.js").read_text())
+    package.write(root/"Browser/Chrome/chrome-status.js", "chrome-status.js")
+    for name in ("popup.js", "video.js", "media-rules.js"):
         package.write(src/name, name)
     for n, name in manifest["icons"].items():
         subprocess.run(["sips", "-z", n, n, icons/"icon_128x128.png", "--out", out/name],

@@ -36,6 +36,7 @@ manifest = dest / 'manifest.json'
 m = json.loads(manifest.read_text())
 m['background'] = {'scripts':['background.js']}
 m['browser_specific_settings'] = {'gecko':{'id':'current@local.transfers', 'data_collection_permissions':{'required':['none']}}}
+m["browser_specific_settings"]["gecko"]["update_url"] = "https://raw.githubusercontent.com/rajesh-zero/Current-Downloader/main/Browser/updates.json"
 manifest.write_text(json.dumps(m, indent=2))
 
 # Firefox and Safari expose promise-based extension APIs under browser.
