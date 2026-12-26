@@ -62,7 +62,7 @@ The full app includes the transfer runtime. Run `Tests/run.sh` in the checkout t
 
 Press **⌘N**, paste a direct file URL and choose a folder. Click **Download**, then select the row to inspect progress. Double-click a completed item to reveal it in Finder. **Clear All** removes completed entries and keeps the files.
 
-For Firefox, follow the [signed extension instructions](#firefox-installation). For Safari or Chromium, open **Settings → Browser Setup**. Local Safari builds may require temporary extension approval. See the [guide](docs/guide.md) for setup, media sign-in and limitations. Use content you have permission to download. DRM-protected media is unsupported.
+For Firefox, follow the [signed extension instructions](#firefox-installation). For Chrome, see the [Chrome setup guide](docs/chrome.md). For Safari or other Chromium browsers, open **Settings → Browser Setup**. Local Safari builds may require temporary extension approval. See the [guide](docs/guide.md) for setup, media sign-in and limitations. Use content you have permission to download. DRM-protected media is unsupported.
 
 ## Updates and privacy
 
