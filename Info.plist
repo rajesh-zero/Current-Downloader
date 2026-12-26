@@ -19,4 +19,10 @@
 <key>CFBundleIconFile</key><string>Current</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>Show the macOS shutdown confirmation when you choose this queue action.</string>
+<key>NSServices</key><array><dict>
+<key>NSMenuItem</key><dict><key>default</key><string>Send to Current</string></dict>
+<key>NSMessage</key><string>sendToCurrent</string>
+<key>NSPortName</key><string>Current</string>
+<key>NSSendTypes</key><array><string>public.file-url</string><string>public.utf8-plain-text</string><string>public.url</string></array>
+</dict></array>
 </dict></plist>

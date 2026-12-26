@@ -30,6 +30,9 @@ import SwiftUI
         precondition(swarmTest.jobs[0].extraTrackers == ["udp://example.org:42"])
         precondition(FileManager.default.fileExists(atPath:target.appending(path:sub).path))
         let signedLink = "https://example.org/master.m3u8?hash=a+b%3D&validto=123"
+        precondition(QueueStore.incoming(CurrentLifecycle.serviceURL(signedLink)!)?.url == signedLink)
+        precondition(CurrentLifecycle.serviceURL("file:///tmp/sample.torrent")?.isFileURL == true)
+        precondition(CurrentLifecycle.serviceURL("file:///tmp/private.txt") == nil)
         let pasteboard = NSPasteboard.withUniqueName()
         CopyDownloadLink(link:signedLink).copy(to:pasteboard)
         precondition(pasteboard.string(forType:.string) == signedLink)

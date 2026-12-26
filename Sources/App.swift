@@ -14,10 +14,32 @@ let colors: [String: Color] = ["File": .blue, "Media": .purple, "Torrent": .teal
 
 @MainActor final class CurrentLifecycle: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = self
         UpdateChecks.shared.schedule()
         let center = NotificationCenter.default
         center.addObserver(self, selector:#selector(windowChanged(_:)), name:NSWindow.willCloseNotification, object:nil)
         center.addObserver(self, selector:#selector(windowChanged(_:)), name:NSWindow.didBecomeMainNotification, object:nil)
+    }
+
+    static func serviceURL(_ input:String) -> URL? {
+        guard let url = URL(string:input.trimmingCharacters(in:.whitespacesAndNewlines)) else { return nil }
+        if url.isFileURL {
+            guard url.host?.isEmpty != false, url.pathExtension.lowercased() == "torrent" else { return nil }
+            return url
+        }
+        guard ["https","http","magnet"].contains(url.scheme), QueueStore.incoming(url) != nil,
+              var link = URLComponents(string:"currentdl://add") else { return nil }
+        link.queryItems = [URLQueryItem(name:"url",value:url.absoluteString)]
+        return link.url
+    }
+
+    @objc func sendToCurrent(_ board:NSPasteboard, userData:String?, error:AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let input = board.string(forType:.fileURL) ?? board.string(forType:.URL) ?? board.string(forType:.string) ?? ""
+        guard let link = Self.serviceURL(input) else {
+            error.pointee = "Select a download URL, magnet link or torrent file."
+            return
+        }
+        NSWorkspace.shared.open([link],withApplicationAt:Bundle.main.bundleURL,configuration:NSWorkspace.OpenConfiguration(),completionHandler:nil)
     }
 
     @objc private func windowChanged(_ event:Notification) {
