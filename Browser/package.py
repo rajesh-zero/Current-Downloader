@@ -32,8 +32,13 @@ for index, rule in enumerate(rules):
 
 dest = base / 'Firefox'
 shutil.copytree(base / 'Extension', dest, dirs_exist_ok=True)
+shutil.copyfile(base / "firefox-buttons.js", dest / "firefox-buttons.js")
+# Remove obsolete Chrome files left by older local builds.
+for stale in ("chrome-downloads.js", "chrome-status.js"):
+    (dest / stale).unlink(missing_ok=True)
 manifest = dest / 'manifest.json'
 m = json.loads(manifest.read_text())
+m['content_scripts'][0]['js'].insert(0,'firefox-buttons.js')
 m['background'] = {'scripts':['background.js']}
 m['browser_specific_settings'] = {'gecko':{'id':'current@local.transfers', 'data_collection_permissions':{'required':['none']}}}
 m["browser_specific_settings"]["gecko"]["update_url"] = "https://raw.githubusercontent.com/rajesh-zero/Current-Downloader/main/Browser/updates.json"

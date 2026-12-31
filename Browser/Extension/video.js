@@ -201,13 +201,17 @@
       gestureUntil = Date.now() + 1000;
     }
     const trigger = path.find(el => el.dataset?.downloadUrl && el.matches?.('button,[role="button"],a'));
-    const target = link?.href || trigger?.dataset.downloadUrl;
+    const button = !link && !trigger && firefox && event.isTrusted &&
+      path.find(el => el.matches?.('button,[role="button"]'));
+    const file = button && typeof currentFileButton === "function" &&
+      currentFileButton(button, location, document);
+    const target = link?.href || trigger?.dataset.downloadUrl || file?.url;
     if (!target || target.length >= 32768) return;
     let url;
     try { url = new URL(target, document.baseURI); } catch { return; }
     if (!["http:", "https:", "magnet:"].includes(url.protocol) || url.username || url.password) return;
-    let name = url.pathname;
-    try { name = decodeURIComponent(name); } catch {}
+    let name = file?.name || url.pathname;
+    if (!file?.name) { try { name = decodeURIComponent(name); } catch {} }
     // Signed object URLs often have an opaque path. Only inspect a copy of
     // the disposition, leaving the original URL and signature untouched.
     const disposition = url.searchParams.get("response-content-disposition") || "";
@@ -223,10 +227,12 @@
     }
     const type = url.protocol === "magnet:" ? "packages" :
       Object.keys(groups).find(k => groups[k].test(name)) ||
-      ((link?.hasAttribute("download") || !!trigger || attachment) ? "attachments" : null);
+      ((link?.hasAttribute("download") || !!trigger || file || attachment) ? "attachments" : null);
     if (!type || !wants(type)) return;
     gestureUntil = 0;
     event.preventDefault();
+    // Prevent the viewer's click handler from starting a second download.
+    if (file) event.stopImmediatePropagation();
     send(url.href);
   },true);
 })();

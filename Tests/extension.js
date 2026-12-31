@@ -130,7 +130,7 @@ console.log("Scripted download button and bypass passed");
     storage:{local:{get:async()=>({captureTypes:{media:true,attachments:false}})},
       onChanged:{addListener:f=>changed=f}}
   };
-  const code = scripts.map(file=>fs.readFileSync("Browser/Firefox/"+file,"utf8")).join("\n");
+  const code = require("../Browser/Firefox/manifest.json").content_scripts[0].js.map(file=>fs.readFileSync("Browser/Firefox/"+file,"utf8")).join("\n");
   vm.runInNewContext(code,{document,location,window:{addEventListener(){}},browser,HTMLAnchorElement:Link,URL});
   await new Promise(resolve=>setImmediate(resolve));
   assert(click(signed));
@@ -165,3 +165,48 @@ console.log("Scripted download button and bypass passed");
   activation.isActive=false;trigger(false);assert(!generated());
   console.log("One generated download per active button gesture and Shift bypass passed");
 }
+
+(async () => {
+  const source = require("../Browser/Firefox/manifest.json").content_scripts[0].js
+    .map(file => fs.readFileSync("Browser/Firefox/"+file,"utf8")).join("\n");
+  const listeners = {};
+  let settingsChanged;
+  const browser = {
+    runtime:{getURL:()=> "moz-extension://test/"},
+    storage:{local:{get:async()=>({})},onChanged:{addListener:f=>settingsChanged=f}}
+  };
+  const page = new URL("https://pixeldrain.dev/u/TestId00?private=ignored");
+  const loc = {origin:page.origin,protocol:page.protocol,hostname:page.hostname,pathname:page.pathname,href:page.href};
+  const doc = {...document, title:"Fixture.mkv ~ pixeldrain",querySelector:()=>null,
+    addEventListener:(name,fn)=>listeners[name]=fn};
+  vm.runInNewContext(source,{document:doc,location:loc,window:{addEventListener(){}},browser,HTMLAnchorElement:Link,URL});
+  await new Promise(resolve=>setImmediate(resolve));
+  function test(expected,props={},text="Download",title="") {
+    const button = {textContent:text, matches:()=>true,getAttribute:key=>key==="title"?title:null};
+    let blocked=false, stopped=false;
+    loc.href=page.href;
+    listeners.click({isTrusted:true,button:0,composedPath:()=>[{},button],
+      preventDefault:()=>blocked=true,stopImmediatePropagation:()=>stopped=true,...props});
+    assert.equal(blocked,expected);
+    assert.equal(stopped,expected);
+    if (expected) {
+      const handoff = new URL(loc.href);
+      assert.equal(handoff.protocol,"currentdl:");
+      assert.equal(handoff.searchParams.get("url"),"https://pixeldrain.dev/api/file/TestId00?download");
+      assert(!handoff.searchParams.has("mode"));
+    } else assert.equal(loc.href,page.href);
+  }
+  test(true);
+  test(true,{},"","Save this file to your computer");
+  test(false,{shiftKey:true});
+  test(false,{isTrusted:false});
+  test(false,{},"Copy link");
+  loc.hostname="pixeldrain.dev.example.org";test(false);
+  loc.hostname=page.hostname;loc.pathname="/l/TestId00";test(false);
+  loc.pathname=page.pathname;
+  settingsChanged({captureTypes:{newValue:{media:false,attachments:true}}},"local");
+  test(false);
+  settingsChanged({captureTypes:{newValue:{media:true}},["capture:"+loc.origin]:{newValue:false}},"local");
+  test(false);
+  console.log("Firefox single-file buttons, duplicate prevention, filters and bypass passed");
+})();
