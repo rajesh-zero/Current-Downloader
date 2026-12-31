@@ -20,3 +20,5 @@ Disconnect in both the popup and Current Settings before removing the extension 
 ## Local testing
 
 Run `node Tests/extension.js`, `node Tests/popup.js` and `node Tests/chrome-downloads.js`. For the archive smoke test, install playwright-core, point CHROME_TEST_BINARY at Google Chrome for Testing and run `node Tests/chrome.cjs path/to/package.zip`. The test uses a temporary profile and loopback page.
+
+The 0.9.30 build includes the unpacked **Browser/Chrome** folder. Copy it to a permanent folder before loading it. Keep the folder in place. The **Browser/Extension** folder is the generic version without the Mac connection.

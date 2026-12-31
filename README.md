@@ -2,13 +2,13 @@
 
 A native macOS download manager for direct files, web media and BitTorrent. Start a transfer with **⌘N**, then close the window and follow its progress from the menu bar.
 
-**[Download Current 0.9.29 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.29/Current-0.9.29-arm64.dmg)** · [Installation and first launch](docs/install.md)
+**[Download Current 0.9.24 for Apple Silicon](https://github.com/rajesh-zero/Current-Downloader/releases/download/v0.9.24/Current-0.9.24-arm64.dmg)** · [Installation and first launch](docs/install.md)
 
 **[Download Send to Current 0.9.24 for Firefox (.xpi)](https://github.com/rajesh-zero/Current-Downloader/releases/download/firefox-v0.9.24/Send-to-Current-0.9.24.xpi)** · [Firefox installation](#firefox-installation)
 
 Resize, hide and sort columns, click **#** to order downloads by date added, and right-click a transfer to copy its original link.
 
-Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.29) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
+Requires macOS 27.3 or later. This DMG is ad hoc signed and unnotarized. Check the [release checksum](https://github.com/rajesh-zero/Current-Downloader/releases/tag/v0.9.24) before opening. If macOS cannot verify the developer, follow the per-app approval steps in the installation guide.
 
 ![Current showing a paused download](docs/images/current-app.png)
 
@@ -75,3 +75,5 @@ Automatic link inspection can contact the source before you click Download. You 
 ## License
 
 Current's original code is available under the [MIT License](LICENSE). Third-party components retain their own licenses. Review the [packaging notes](docs/development.md#signing-and-packaging) before distributing a bundled app.
+
+[Changes in the local 0.9.30 build](docs/roadmap-build.md) · [Chrome setup](docs/chrome.md)

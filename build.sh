@@ -32,8 +32,9 @@ swiftc "$optimization" Tools/BrowserBridge.swift -o "$app/MacOS/CurrentBrowser"
 sign_current "$app/MacOS/CurrentBrowser"
 cp worker.py media-rules.json "$app/Resources/"
 cp Info.plist "$app/"
-.venv/bin/python Browser/package.py
+chrome_zip="$(.venv/bin/python Browser/chrome.py)"
 cp -R Browser/{Extension,Firefox,iPhone,Setup.html} "$app/Resources/Browser/"
+unzip -q "$chrome_zip" -d "$app/Resources/Browser/Chrome"
 if [ ! -f .build/Current.icns ] || [ Tools/Icon.swift -nt .build/Current.icns ]; then
   mkdir -p .build/Current.iconset
   swift Tools/Icon.swift .build/Current.iconset
