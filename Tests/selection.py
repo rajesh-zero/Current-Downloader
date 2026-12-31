@@ -132,10 +132,15 @@ add_trackers(handle,info,['https://example.org/tracker']*2)
 handle.add_tracker.assert_called_once()
 handle.force_reannounce.assert_called_once()
 print('Tracker privacy and deduplication passed')
-from worker import playable_prefix
+from worker import playable_prefix, preview_ranges
 info = Mock()
 info.files.return_value.file_offset.return_value=0
 info.piece_length.return_value=524288
 video = [dict(name='sample.mp4',size=3000000,id=0)]
-assert playable_prefix(info,video,[True,False,True]) is None
-assert playable_prefix(info,video,[True,True,False]) == 'sample.mp4'
+candidates = preview_ranges(info,video)
+assert playable_prefix(candidates,[]) is None
+assert playable_prefix(candidates,[True,False,True]) is None
+assert playable_prefix(candidates,[True,True,False]) == 'sample.mp4'
+info.files.return_value.file_offset.assert_called_once()
+assert preview_ranges(info,[dict(name="notes.txt",size=100,id=1)]) == []
+assert playable_prefix([(1,2,"one"),(3,3,"two")], [True,False,True,True]) == "two"

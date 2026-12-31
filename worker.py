@@ -1302,16 +1302,24 @@ def seed_complete(left, uploaded, wanted, ratio):
     return left <= 0 or (ratio > 0 and uploaded >= wanted * ratio)
 
 
-def playable_prefix(info, entries, pieces):
+def preview_ranges(info, entries):
+    # File offsets and the preview prefix are fixed for this torrent session.
     files = info.files()
+    length = info.piece_length()
+    candidates = []
     for entry in entries:
         if Path(entry['name']).suffix.lower() not in ('.mp4','.m4v','.mov','.mp3','.m4a') or not entry['size']:
             continue
         start = files.file_offset(entry['id'])
         stop = start + min(entry['size'], 2**20)
-        lo, hi = start//info.piece_length(), (stop-1)//info.piece_length()
-        if hi < len(pieces) and all(pieces[lo:hi+1]):
-            return entry['name']
+        candidates.append((start // length, (stop-1) // length, entry['name']))
+    return candidates
+
+
+def playable_prefix(candidates, pieces):
+    for lo, hi, name in candidates:
+        if hi < len(pieces) and pieces[lo] and all(pieces[lo:hi+1]):
+            return name
     return None
 
 
@@ -1418,6 +1426,7 @@ def torrent(job, stage, session=None):
     next_report = 0
     previous_blocks = None
     previous_files = None
+    previews = preview_ranges(info, wanted)
     seed_checked = using_seed = announced = False
     while True:
         if shared.file:
@@ -1492,7 +1501,7 @@ def torrent(job, stage, session=None):
                  swarm=dict(peers=s.num_peers,seeds=s.num_seeds,known=s.list_peers,health=health,
                             trackers=len(trackers),verified=working,uploaded=s.total_payload_upload,
                             pieceLength=info.piece_length(), torrentBytes=info.total_size(),
-                            preview=playable_prefix(info,wanted,pieces)))
+                            preview=playable_prefix(previews,pieces)))
         emit(name=info.name(), torrentStatus=status, detail=details, done=s.total_wanted_done, total=total, speed=s.download_payload_rate,
              uploadSpeed=s.upload_payload_rate, uploaded=s.total_payload_upload, **snapshot)
         time.sleep(.7)
