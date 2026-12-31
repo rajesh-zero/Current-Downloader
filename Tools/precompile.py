@@ -6,6 +6,9 @@ import json
 from pathlib import Path
 import py_compile
 import requests
+# Cache the media engine’s shared startup path, leaving site-specific extractors lazy.
+import yt_dlp
+import libtorrent
 import subprocess
 import sys
 
