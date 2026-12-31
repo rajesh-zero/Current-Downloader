@@ -53,6 +53,19 @@ import SwiftUI
             many[0].done = 999
             let refreshed = LibrarySnapshot(many,filter:"All Downloads",lane:"All queues",search:"",sort:"Newest",dates:cache)
             precondition(refreshed.rows.last?.done == 999 && refreshed.numbers[many[0].id] == 1)
+            func check(_ search:String, _ sort:String) -> LibrarySnapshot {
+                LibrarySnapshot(many,filter:"All Downloads",lane:"All queues",search:search,sort:sort,dates:cache)
+            }
+            precondition(check("probe","Name").rows.isEmpty)
+            many[1].name = "probe"
+            precondition(check("probe","Name").rows.ids == [many[1].id])
+            many[2].folder = "/probe"
+            many[2].state = "Failed"
+            precondition(check("probe","Name").counts["Failed"] == 1)
+            precondition(check("probe","Name").rows.count == 2)
+            precondition(check("","Completed").rows.first?.done == 999)
+            many[3].done = 1100
+            precondition(check("","Completed").rows.first?.done == 1100)
             many.swapAt(0, 500)
             cache.refresh(many)
             precondition(cache.ranks[many[0].id] == 1)
@@ -66,11 +79,11 @@ import SwiftUI
             if order == "Oldest" || order == "Queue order" { expected = sample }
             if order == "Size" { expected = [sample[3], sample[2], sample[0], sample[1]] }
             if order == "Status" { expected.sort { $0.state < $1.state } }
-            precondition(result.rows == expected)
+            precondition(Array(result.rows) == expected)
             precondition(result.counts["File"] == 4 && result.counts["Completed"] == 1)
         }
         let filtered = LibrarySnapshot(sample, filter:"File", lane:"Main", search:"FAIL", sort:"Newest")
-        precondition(filtered.rows == [sample[2]] && filtered.counts["All Downloads"] == 4)
+        precondition(Array(filtered.rows) == [sample[2]] && filtered.counts["All Downloads"] == 4)
         precondition(LibrarySnapshot(sample, filter:"Active", lane:"Background", search:"", sort:"Size").rows.isEmpty)
         let library = NSHostingView(rootView:Library(store:store).frame(width:960,height:620))
         library.layoutSubtreeIfNeeded()
@@ -119,9 +132,9 @@ import SwiftUI
             LibrarySnapshot(dated,filter:filter,lane:"All queues",search:"",sort:order)
         }
         let newest = snapshot("Newest")
-        precondition(newest.rows == [dated[0],dated[3],dated[1],dated[2]])
-        precondition(snapshot("Oldest").rows == Array(newest.rows.reversed()))
-        precondition(snapshot("Queue order").rows == dated)
+        precondition(Array(newest.rows) == [dated[0],dated[3],dated[1],dated[2]])
+        precondition(Array(snapshot("Oldest").rows) == Array(newest.rows.reversed()))
+        precondition(Array(snapshot("Queue order").rows) == dated)
         precondition(snapshot("Name",filter:"Active").numbers[dated[0].id] == 4)
         precondition(newest.numbers[dated[2].id] == 1)
         print("Date-added numbering, filtering, manual queue and legacy order passed")

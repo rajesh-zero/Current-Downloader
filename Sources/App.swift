@@ -133,7 +133,7 @@ struct Library: View {
     @LocalState private var anchor: String?
     @LocalState private var quickLook: URL?
     @FocusState private var libraryFocus: Bool
-    private func selectRow(_ id:String, in visible:[Job]) {
+    private func selectRow(_ id:String, in visible:LibraryRows) {
         libraryFocus = true
         let flags = NSEvent.modifierFlags
         if flags.contains(.shift), let anchor,
@@ -147,7 +147,7 @@ struct Library: View {
             anchor = marked.contains(id) ? id : nil
         }
     }
-    private func downloadList(_ visible:[Job], numbers:[String:Int]) -> some View {
+    private func downloadList(_ visible:LibraryRows, numbers:[String:Int]) -> some View {
         Group {
             if visible.isEmpty {
                 VStack(spacing: 12) {
@@ -255,8 +255,8 @@ struct Library: View {
         .frame(maxWidth:.infinity,maxHeight:.infinity)
     }
 
-    @ViewBuilder private func selectionBar(_ visible:[Job], size:CGSize) -> some View {
-        let ids = marked.isEmpty ? marked : marked.intersection(visible.lazy.map(\.id))
+    @ViewBuilder private func selectionBar(_ visible:LibraryRows, size:CGSize) -> some View {
+        let ids = marked.isEmpty ? marked : marked.intersection(visible.ids)
         if ids.count == 1, let job = visible.first(where: { ids.contains($0.id) }) {
             DownloadInspector(job:job, history:store.speedHistory,
                               reveal:{ store.reveal(job) }, more:{ inspecting = job },
@@ -264,7 +264,7 @@ struct Library: View {
         } else if !ids.isEmpty {
             HStack {
                 Text("\(ids.count) selected").foregroundStyle(.secondary)
-                Button("All") { marked = Set(visible.map(\.id)) }
+                Button("All") { marked = Set(visible.ids) }
                 Spacer()
                 Button("Pause") { store.bulk(ids,action:"Pause") }
                 Button("Resume") { store.bulk(ids,action:"Resume") }
@@ -331,7 +331,7 @@ struct Library: View {
                 }
             }
             .onChange(of:queueFilter) { _,_ in marked.removeAll(); anchor = nil }
-            .onChange(of:visible.map(\.id)) { _, ids in
+            .onChange(of:visible.ids) { _, ids in
                 marked.formIntersection(ids)
                 if let anchor, !marked.contains(anchor) { self.anchor = nil }
             }
@@ -1136,7 +1136,7 @@ private struct FileDrag: ViewModifier {
 }
 
 private struct DownloadColumns: View {
-    let rows: [Job]
+    let rows: LibraryRows
     @Binding var selection:Set<String>
     let store:QueueStore
     let inspect:(Job)->Void
