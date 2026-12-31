@@ -214,7 +214,49 @@ struct Update: Decodable {
 }
 
 @MainActor final class QueueStore: ObservableObject {
-    @Published var jobs: [Job] = []
+    @Published var jobs: [Job] = [] {
+        didSet { cachedActivity = nil }
+    }
+
+    // Menu, sidebar, Dock and timer read the same generation. Retain only
+    // offsets and counters, so this cache never forces a queue copy on write.
+    private struct Activity {
+        var running = [Int]()
+        var nextStart: Date?
+        var down = 0, up = 0
+        var total = 0.0, done = 0.0
+        var unknownSize = false
+
+        init(_ jobs:[Job]) {
+            for i in jobs.indices {
+                switch jobs[i].state {
+                case "Active":
+                    running.append(i)
+                    down += jobs[i].speed
+                    up += jobs[i].uploadSpeed ?? 0
+                    total += Double(jobs[i].total)
+                    done += Double(jobs[i].done)
+                    if jobs[i].total <= 0 { unknownSize = true }
+                case "Scheduled":
+                    nextStart = min(nextStart ?? .distantFuture, jobs[i].startAt ?? .distantPast)
+                default: break
+                }
+            }
+        }
+
+        var badge: String? {
+            guard !running.isEmpty else { return nil }
+            if unknownSize { return "↓" + String(running.count) }
+            return String(Int(min(100,max(0,done/total*100)))) + "%"
+        }
+    }
+    private var cachedActivity: Activity?
+    private var activity: Activity {
+        if let cachedActivity { return cachedActivity }
+        let result = Activity(jobs)
+        cachedActivity = result
+        return result
+    }
     @Published var mediaRequests: [Job] = []
     @Published var warning = ""
     private var active: [String: Process] = [:] { didSet { distributeRate() } }
@@ -360,8 +402,8 @@ struct Update: Decodable {
     @Published var maxConcurrent = max(1, min(12, UserDefaults.standard.object(forKey:"parallel") as? Int ?? 3)) {
         didSet { UserDefaults.standard.set(maxConcurrent, forKey:"parallel"); pump() }
     }
-    var speed: Int { jobs.lazy.filter { $0.state == "Active" }.reduce(0) { $0 + $1.speed } }
-    var activeCount: Int { jobs.filter { $0.state == "Active" }.count }
+    var speed: Int { activity.down }
+    var activeCount: Int { activity.running.count }
     static var destination: String {
         let saved = UserDefaults.standard.string(forKey:"destination") ?? ""
         return saved.isEmpty ? URL.downloadsDirectory.path : saved
@@ -436,12 +478,7 @@ struct Update: Decodable {
     }
 
     static func badge(_ jobs:[Job]) -> String? {
-        let active = jobs.filter { $0.state == "Active" }
-        guard !active.isEmpty else { return nil }
-        guard active.allSatisfy({ $0.total > 0 }) else { return "↓" + String(active.count) }
-        let total = active.reduce(0.0) { $0 + Double($1.total) }
-        let done = active.reduce(0.0) { $0 + Double($1.done) }
-        return String(Int(min(100,max(0,done/total*100)))) + "%"
+        Activity(jobs).badge
     }
     private var nextPhoneScan = Date.distantPast
     private var scanningPhone = false
@@ -519,7 +556,7 @@ struct Update: Decodable {
                 try? data.write(to:Self.browserProgress,options:.atomic)
             }
         }
-        let scheduled = jobs.contains { $0.state == "Scheduled" }
+        let scheduled = activity.nextStart != nil
         let busy = !active.isEmpty || speedHistory.rates.contains { $0 > 0 } || speedHistory.uploadRates.contains { $0 > 0 }
         let interval = Self.tickInterval(busy:busy, clipboard:watchEnabled && UserDefaults.standard.bool(forKey:"watchLinks"), scheduled:scheduled)
         if interval > 1 { clock?.fireDate = Date().addingTimeInterval(interval) }
@@ -534,20 +571,21 @@ struct Update: Decodable {
             checkPhone()
             checkClipboard()
             let show = UserDefaults.standard.object(forKey:"dockProgress") as? Bool ?? true
-            let label = show && !active.isEmpty ? Self.badge(jobs) : nil
+            let label = show && !active.isEmpty ? activity.badge : nil
             if NSApp?.dockTile.badgeLabel != label { NSApp?.dockTile.badgeLabel = label }
         }
         refreshPolicy()
         if !policy.waiting { checkFeed() }
         watchFolders()
-        if scheduled && jobs.contains(where: { $0.state == "Scheduled" && ($0.startAt ?? .distantPast) <= Date() }) { pump() }
+        if let next = activity.nextStart, next <= Date() { pump() }
         if busy {
             speedHistory.transfers = speedHistory.transfers.filter { active[$0.key] != nil }
-            for job in jobs where job.state == "Active" {
+            for i in activity.running {
+                let job = jobs[i]
                 speedHistory.transfers[job.id] = Array((speedHistory.transfers[job.id] ?? []).suffix(59)) + [job.speed]
             }
             let next = Array(speedHistory.rates.suffix(59)) + [speed]
-            let up = jobs.reduce(0) { $0 + ($1.state == "Active" ? ($1.uploadSpeed ?? 0) : 0) }
+            let up = activity.up
             speedHistory.uploadRates = Array(speedHistory.uploadRates.suffix(59)) + [up]
             speedHistory.rates = next
         }
@@ -1147,7 +1185,7 @@ struct Update: Decodable {
         j.speed = event.speed ?? j.speed
         j.done = event.done ?? j.done
         j.total = event.total ?? j.total
-        jobs[i] = j
+        if jobs[i] != j { jobs[i] = j }
         if event.path != nil || event.error != nil {
             save()
             if event.path != nil { completionAction(j) }
