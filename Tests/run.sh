@@ -23,6 +23,6 @@ bash Tests/menu-lifetime.sh
 swiftc -parse-as-library Sources/Social.swift Tests/SocialSession.swift -o .build/test-session
 .build/test-session
 bash Tests/profile.sh
-for test in restarts archive record artwork export space mirrors renew engine check extractor media selection social; do
+for test in restarts archive record artwork export space mirrors renew keepalive engine check extractor media selection social; do
   .venv/bin/python "Tests/$test.py"
 done

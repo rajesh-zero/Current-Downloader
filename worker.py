@@ -373,6 +373,12 @@ def direct(job, stage):
 
 def direct_attempt(job, stage):
     import requests
+    with requests.Session() as session:
+        return download_file(job, stage, session)
+
+
+def download_file(job, stage, probe_session):
+    import requests
     url = job['url']
     name = unquote(urlsplit(url).path.split('/')[-1])
     name = file_name(name)
@@ -479,7 +485,8 @@ def direct_attempt(job, stage):
 
     for attempt in range(4):
         try:
-            with fetch(url, headers={**headers, 'Range': 'bytes=0-0'},
+            probe_session.cookies.clear()
+            with fetch(url, session=probe_session, headers={**headers, 'Range': 'bytes=0-0'},
                               stream=True, timeout=20) as probe:
                 if probe.status_code in transient or (job.get("refreshPage") and probe.status_code in (401,403,410)):
                     probe.raise_for_status()
@@ -492,7 +499,12 @@ def direct_attempt(job, stage):
                 tag = probe.headers.get('ETag', '')
                 split = (probe.status_code == 206 and match and tag.startswith('"')
                          and probe.headers.get('Content-Encoding', 'identity') == 'identity')
+                # Reading a bounded, identity-encoded probe returns its socket
+                # to the pool. Never buffer a server's full response here.
+                if split and isinstance(probe, requests.Response) and probe.headers.get("Content-Length") == "1":
+                    next(probe.iter_content(1), None)
             if split:
+                probe_session.cookies.clear()
                 break
             with fetch(url, headers=headers, timeout=30, stream=True) as response:
                 return single(response)
@@ -589,6 +601,10 @@ def direct_attempt(job, stage):
         with checkpoint:
             if not hasattr(local,'slot'):
                 local.slot = next(slots)
+                # Only the first worker owns the warm session. All other
+                # threads keep independent sessions as before.
+                if local.slot == 1:
+                    local.session = probe_session
             host = urlsplit(origins[origin][0]).hostname or ''
             active_ranges[i] = local.slot,host,offsets[i],time.monotonic()
         try:
